@@ -38,7 +38,7 @@ const WHATSAPP_PHONE = "559220201260";
 const REQUEST_TIMEOUT_MS = 20000;
 const MAX_FETCH_RETRIES = 5;
 const RETRY_BASE_DELAY_MS = 1200;
-const UNICV_BASE_URL = "https://diariodebordo.unicv.edu.br";
+const UNICV_BASE_URL = "https://nobilis.unicive.edu.br";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Error class

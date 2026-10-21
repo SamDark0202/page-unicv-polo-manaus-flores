@@ -2,14 +2,20 @@
 // Uso: GET /api/cursos?tipo=tecnicos | GET /api/cursos?tipo=segunda-graduacao | GET /api/cursos?tipo=pos-graduacao
 
 const REMOTE_URLS = {
-  tecnicos: "https://diariodebordo.unicv.edu.br/cursos-tecnicos/publico",
-  "segunda-graduacao": "https://diariodebordo.unicv.edu.br/cursos-segunda-graduacao/publico",
+  tecnicos: "https://nobilis.unicive.edu.br/cursos-tecnicos/publico",
+  "segunda-graduacao": "https://nobilis.unicive.edu.br/cursos-segunda-graduacao/publico",
 };
 
 // ─── Cache em memória ───────────────────────────────────────────────────────
 let pgCacheData = null;
 let pgCacheTime = 0;
 const PG_CACHE_DURATION_MS = 1800000; // 30 minutos
+
+const cursosCache = {
+  tecnicos: { data: null, time: 0 },
+  "segunda-graduacao": { data: null, time: 0 },
+};
+const CURSOS_CACHE_DURATION_MS = 1800000; // 30 minutos
 
 // ─── Pós-Graduação (scraper HTML Tutor LMS) ───────────────────────────────────
 const PG_BASE_URL = "https://unicive.com/pos-graduacao-ead/";
@@ -230,6 +236,13 @@ export default async function handler(request, response) {
     return response.status(400).json({ error: "Parâmetro 'tipo' inválido. Use: tecnicos, segunda-graduacao, pos-graduacao" });
   }
 
+  const cached = cursosCache[tipo];
+  if (cached?.data && Date.now() - cached.time < CURSOS_CACHE_DURATION_MS) {
+    response.setHeader("Cache-Control", "s-maxage=900, stale-while-revalidate=1800");
+    response.setHeader("Content-Type", "application/json; charset=utf-8");
+    return response.status(200).json(cached.data);
+  }
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 20000);
 
@@ -249,20 +262,47 @@ export default async function handler(request, response) {
       try {
         const parsed = JSON.parse(body);
         if (!Array.isArray(parsed)) {
+          if (cached?.data) {
+            console.warn(`Resposta não é array para ${tipo}, usando cache anterior.`);
+            response.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
+            response.setHeader("Content-Type", "application/json; charset=utf-8");
+            return response.status(200).json(cached.data);
+          }
           return response.status(502).json({ error: "Resposta inesperada do servidor de cursos." });
         }
         const safe = parsed.map(sanitizeItem);
-        response.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
+        cursosCache[tipo] = { data: safe, time: Date.now() };
+
+        response.setHeader("Cache-Control", "s-maxage=900, stale-while-revalidate=1800");
         response.setHeader("Content-Type", "application/json; charset=utf-8");
         return response.status(200).json(safe);
-      } catch {
+      } catch (parseErr) {
+        if (cached?.data) {
+          console.warn(`Erro no JSON.parse para ${tipo}, usando cache anterior:`, parseErr);
+          response.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
+          response.setHeader("Content-Type", "application/json; charset=utf-8");
+          return response.status(200).json(cached.data);
+        }
         return response.status(502).json({ error: "Resposta inválida do servidor de cursos." });
       }
+    }
+
+    if (cached?.data) {
+      console.warn(`Upstream retornou status ${upstream.status} para ${tipo}, usando cache anterior.`);
+      response.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
+      response.setHeader("Content-Type", "application/json; charset=utf-8");
+      return response.status(200).json(cached.data);
     }
 
     response.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
     return response.status(upstream.status).json({ error: "Servidor de cursos indisponível." });
   } catch (error) {
+    if (cached?.data) {
+      console.warn(`Falha na consulta upstream para ${tipo}, usando cache anterior:`, error);
+      response.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
+      response.setHeader("Content-Type", "application/json; charset=utf-8");
+      return response.status(200).json(cached.data);
+    }
     const message = error instanceof Error ? error.message : "Falha ao consultar API de cursos.";
     return response.status(502).json({ error: message });
   } finally {

@@ -13,6 +13,7 @@ import { Download, RefreshCcw, Search } from "lucide-react";
 
 interface CompatibleCourse extends CompatibleCoursePdfItem {
   courseName: string;
+  matriceFileUrl?: string | null;
 }
 
 interface TechnicalCourse {
@@ -23,6 +24,7 @@ interface TechnicalCourse {
 
 const DEFAULT_API_URL = "/api/cursos?tipo=tecnicos";
 const API_URL = import.meta.env.VITE_TECNICO_TECNOLOGO_API_URL || DEFAULT_API_URL;
+const UNICV_BASE_URL = "https://nobilis.unicive.edu.br";
 
 const normalize = (text: string) =>
   (text || "")
@@ -108,6 +110,14 @@ function parseTechnicalCourses(payload: unknown): TechnicalCourse[] {
         const courseName = toOptionalText(course?.name) || "Curso sem nome";
         const courseId = toOptionalText(course?.id) || `name:${courseName}`;
 
+        const matriceFileRaw = offer.matrice_file;
+        const matriceFile =
+          matriceFileRaw && typeof matriceFileRaw === "object"
+            ? (matriceFileRaw as Record<string, unknown>)
+            : null;
+        const matriceFileUrlRaw = matriceFile ? toOptionalText(matriceFile.url) : null;
+        const matriceFileUrl = matriceFileUrlRaw ? `${UNICV_BASE_URL}${matriceFileUrlRaw}` : null;
+
         if (!unique.has(courseId)) {
           unique.set(courseId, {
             courseName,
@@ -115,7 +125,11 @@ function parseTechnicalCourses(payload: unknown): TechnicalCourse[] {
             installments: toOptionalText(offer.installments),
             value: toOptionalStringOrNumber(offer.value),
             totalHours: toOptionalStringOrNumber(offer.total_hours),
+            matriceFileUrl,
           });
+        } else if (!unique.get(courseId)!.matriceFileUrl && matriceFileUrl) {
+          const existing = unique.get(courseId)!;
+          unique.set(courseId, { ...existing, matriceFileUrl });
         }
       }
 
@@ -334,6 +348,16 @@ export default function TechnicalToTechnologistManager() {
                           <p className="font-medium">1+{getPaymentInstallments(course.duration)}x de {formatCurrency(course.value)}</p>
                         </div>
                       </div>
+                      {course.matriceFileUrl && (
+                        <a
+                          href={course.matriceFileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-primary underline"
+                        >
+                          Ver matriz curricular
+                        </a>
+                      )}
                     </CardContent>
                   </Card>
                 ))}
@@ -348,6 +372,7 @@ export default function TechnicalToTechnologistManager() {
                       <TableHead>Carga Horária a Cursar</TableHead>
                       <TableHead>Disciplinas a Cursar</TableHead>
                       <TableHead>Plano de Pagamento</TableHead>
+                      <TableHead>Matriz</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -361,6 +386,20 @@ export default function TechnicalToTechnologistManager() {
                         <TableCell className="text-base whitespace-nowrap">{formatHours(course.totalHours)}</TableCell>
                         <TableCell className="text-base whitespace-nowrap">{course.installments || "-"}</TableCell>
                         <TableCell className="text-base whitespace-nowrap">1+{getPaymentInstallments(course.duration)}x de {formatCurrency(course.value)}</TableCell>
+                        <TableCell>
+                          {course.matriceFileUrl ? (
+                            <a
+                              href={course.matriceFileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-primary underline"
+                            >
+                              Ver matriz
+                            </a>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">-</span>
+                          )}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

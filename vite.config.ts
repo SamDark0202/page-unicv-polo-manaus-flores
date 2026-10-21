@@ -153,7 +153,7 @@ export default defineConfig(({ mode }) => {
       }
     : {
         "/api/cursos": {
-          target: "https://diariodebordo.unicv.edu.br",
+          target: "https://nobilis.unicive.edu.br",
           changeOrigin: true,
           secure: true,
           followRedirects: true,

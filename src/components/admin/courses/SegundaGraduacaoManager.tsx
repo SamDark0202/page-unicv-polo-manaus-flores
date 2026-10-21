@@ -20,7 +20,7 @@ interface GraduationCourse {
 
 const DEFAULT_API_URL = "/api/cursos?tipo=segunda-graduacao";
 const API_URL = import.meta.env.VITE_SEGUNDA_GRADUACAO_API_URL || DEFAULT_API_URL;
-const UNICV_BASE_URL = "https://diariodebordo.unicv.edu.br";
+const UNICV_BASE_URL = "https://nobilis.unicive.edu.br";
 
 const normalize = (text: string) =>
   (text || "")
