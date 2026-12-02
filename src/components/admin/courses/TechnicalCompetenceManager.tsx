@@ -50,9 +50,7 @@ export default function TechnicalCompetenceManager({ canEditCourses = true }: Pr
   const [formCategory, setFormCategory] = useState(DEFAULT_TECHNICAL_CATEGORIES[0]);
   const [customCategory, setCustomCategory] = useState("");
   const [formCashPrice, setFormCashPrice] = useState("R$ 840,00");
-  const [formCreditCardInstallment, setFormCreditCardInstallment] = useState("12X de R$ 76,16");
-  const [formBoletoInstallment, setFormBoletoInstallment] = useState("12X de R$ 108,25");
-  const [formMatriculaTax, setFormMatriculaTax] = useState("R$ 99,00");
+  const [formCreditCardInstallment, setFormCreditCardInstallment] = useState("12X de R$ 74,75");
 
   // Delete Dialog State
   const [deletingCourse, setDeletingCourse] = useState<TechnicalCompetenceCourse | null>(null);
@@ -103,9 +101,7 @@ export default function TechnicalCompetenceManager({ canEditCourses = true }: Pr
     setFormCategory(availableCategories[0] || "Gestão e Negócios");
     setCustomCategory("");
     setFormCashPrice("R$ 840,00");
-    setFormCreditCardInstallment("12X de R$ 76,16");
-    setFormBoletoInstallment("12X de R$ 108,25");
-    setFormMatriculaTax("R$ 99,00");
+    setFormCreditCardInstallment("12X de R$ 74,75");
     setIsFormOpen(true);
   };
 
@@ -125,8 +121,6 @@ export default function TechnicalCompetenceManager({ canEditCourses = true }: Pr
 
     setFormCashPrice(course.cashPrice || "");
     setFormCreditCardInstallment(course.creditCardInstallment || "");
-    setFormBoletoInstallment(course.boletoInstallment || "");
-    setFormMatriculaTax(course.matriculaTax || "");
     setIsFormOpen(true);
   };
 
@@ -167,9 +161,7 @@ export default function TechnicalCompetenceManager({ canEditCourses = true }: Pr
               name: finalName,
               category: finalCategory,
               cashPrice: formCashPrice.trim() || "R$ 840,00",
-              creditCardInstallment: formCreditCardInstallment.trim() || "12X de R$ 76,16",
-              boletoInstallment: formBoletoInstallment.trim() || "12X de R$ 108,25",
-              matriculaTax: formMatriculaTax.trim() || "R$ 99,00",
+              creditCardInstallment: formCreditCardInstallment.trim() || "12X de R$ 74,75",
             }
           : item
       );
@@ -184,9 +176,7 @@ export default function TechnicalCompetenceManager({ canEditCourses = true }: Pr
         name: finalName,
         category: finalCategory,
         cashPrice: formCashPrice.trim() || "R$ 840,00",
-        creditCardInstallment: formCreditCardInstallment.trim() || "12X de R$ 76,16",
-        boletoInstallment: formBoletoInstallment.trim() || "12X de R$ 108,25",
-        matriculaTax: formMatriculaTax.trim() || "R$ 99,00",
+        creditCardInstallment: formCreditCardInstallment.trim() || "12X de R$ 74,75",
         active: true,
       };
       updatedList = [...courses, newCourse];
@@ -326,16 +316,14 @@ export default function TechnicalCompetenceManager({ canEditCourses = true }: Pr
             </Card>
           ) : (
             <div className="rounded-md border bg-background overflow-x-auto">
-              <Table className="min-w-[850px]">
+              <Table className="min-w-[700px]">
                 <TableHeader className="bg-primary [&_th]:text-primary-foreground [&_th]:font-semibold">
                   <TableRow>
-                    <TableHead className="w-[30%]">Curso Técnico</TableHead>
-                    <TableHead className="w-[20%]">Categoria</TableHead>
-                    <TableHead className="w-[12%]">À Vista</TableHead>
-                    <TableHead className="w-[14%]">Cartão de Crédito</TableHead>
-                    <TableHead className="w-[14%]">Boleto</TableHead>
-                    <TableHead className="w-[10%]">Matrícula</TableHead>
-                    {canEditCourses && <TableHead className="w-[10%] text-center">Ações</TableHead>}
+                    <TableHead className="w-[38%]">Curso Técnico</TableHead>
+                    <TableHead className="w-[24%]">Categoria</TableHead>
+                    <TableHead className="w-[14%]">À Vista</TableHead>
+                    <TableHead className="w-[16%]">Cartão de Crédito</TableHead>
+                    {canEditCourses && <TableHead className="w-[8%] text-center">Ações</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -350,9 +338,7 @@ export default function TechnicalCompetenceManager({ canEditCourses = true }: Pr
                       <TableCell className="font-medium text-emerald-700 dark:text-emerald-400">
                         {course.cashPrice || "R$ 840,00"}
                       </TableCell>
-                      <TableCell className="text-sm">{course.creditCardInstallment || "12X de R$ 76,16"}</TableCell>
-                      <TableCell className="text-sm">{course.boletoInstallment || "12X de R$ 108,25"}</TableCell>
-                      <TableCell className="text-sm font-medium">{course.matriculaTax || "R$ 99,00"}</TableCell>
+                      <TableCell className="text-sm">{course.creditCardInstallment || "12X de R$ 74,75"}</TableCell>
                       {canEditCourses && (
                         <TableCell className="text-center">
                           <div className="flex items-center justify-center gap-1">
@@ -457,40 +443,14 @@ export default function TechnicalCompetenceManager({ canEditCourses = true }: Pr
               </div>
 
               <div>
-                <Label htmlFor="matriculaTax" className="font-semibold mb-1 block">
-                  Taxa de Matrícula
-                </Label>
-                <Input
-                  id="matriculaTax"
-                  placeholder="Ex: R$ 99,00"
-                  value={formMatriculaTax}
-                  onChange={(e) => setFormMatriculaTax(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
                 <Label htmlFor="creditCard" className="font-semibold mb-1 block">
-                  Cartão de Crédito
+                  Cartão de Crédito (até 12x)
                 </Label>
                 <Input
                   id="creditCard"
-                  placeholder="Ex: 12X de R$ 76,16"
+                  placeholder="Ex: 12X de R$ 74,75"
                   value={formCreditCardInstallment}
                   onChange={(e) => setFormCreditCardInstallment(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="boleto" className="font-semibold mb-1 block">
-                  Boleto Bancário
-                </Label>
-                <Input
-                  id="boleto"
-                  placeholder="Ex: 12X de R$ 108,25"
-                  value={formBoletoInstallment}
-                  onChange={(e) => setFormBoletoInstallment(e.target.value)}
                 />
               </div>
             </div>

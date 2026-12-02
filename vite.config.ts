@@ -26,6 +26,7 @@ import { resolvePublicAppPathUrl } from "./api-server/_publicAppUrlCore.js";
 import cursosHandler from "./api-server/cursos.js";
 import vocacionalLeadHandler from "./api-server/vocacional-lead.js";
 import tecnicoCompetenciaLeadHandler from "./api-server/tecnico-competencia-lead.js";
+import tecnicoCompetenciaInscricaoHandler from "./api-server/tecnico-competencia-inscricao.js";
 
 async function readJsonBody(req: import("node:http").IncomingMessage) {
   const chunks: Buffer[] = [];
@@ -371,6 +372,48 @@ export default defineConfig(({ mode }) => {
 
           try {
             await tecnicoCompetenciaLeadHandler(req, vercelRes);
+          } catch (err) {
+            const message = err instanceof Error ? err.message : "Erro interno";
+            sendJson(res, 500, { error: message });
+          }
+        });
+      },
+    },
+    {
+      name: "local-tecnico-competencia-inscricao",
+      apply: "serve",
+      configureServer(server) {
+        server.middlewares.use(async (req, res, next) => {
+          if (!req.url || !req.url.startsWith("/api/tecnico-competencia-inscricao")) {
+            return next();
+          }
+
+          const parsedUrl = new URL(req.url, "http://localhost");
+          const query: Record<string, string> = {};
+          for (const [k, v] of parsedUrl.searchParams.entries()) {
+            query[k] = v;
+          }
+
+          const nodeReq = Object.assign(req, { query });
+
+          let pendingStatus = 200;
+          const extraHeaders: Record<string, string> = {};
+
+          const vercelRes = {
+            status(code: number) { pendingStatus = code; return vercelRes; },
+            setHeader(name: string, value: string) { extraHeaders[name] = value; },
+            json(data: unknown) {
+              res.statusCode = pendingStatus;
+              res.setHeader("Content-Type", "application/json; charset=utf-8");
+              for (const [k, v] of Object.entries(extraHeaders)) {
+                res.setHeader(k, v);
+              }
+              res.end(JSON.stringify(data));
+            },
+          };
+
+          try {
+            await tecnicoCompetenciaInscricaoHandler(nodeReq, vercelRes);
           } catch (err) {
             const message = err instanceof Error ? err.message : "Erro interno";
             sendJson(res, 500, { error: message });

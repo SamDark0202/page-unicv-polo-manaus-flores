@@ -37,6 +37,7 @@ const Tecnologo = lazy(() => import("./pages/Tecnologo"));
 const CourseDetails = lazy(() => import("./pages/CourseDetails"));
 const TecnicoParaTecnologo = lazy(() => import("./pages/TecnicoParaTecnologo"));
 const TecnicoPorCompetencia = lazy(() => import("./pages/TecnicoPorCompetencia"));
+const InscricaoTecnicoCompetencia = lazy(() => import("./pages/InscricaoTecnicoCompetencia"));
 const ObrigadoTecnicoCompetencia = lazy(() => import("./pages/ObrigadoTecnicoCompetencia"));
 const SegundaGraduacao = lazy(() => import("./pages/SegundaGraduacao"));
 const PosGraduacao = lazy(() => import("./pages/PosGraduacao"));
@@ -158,6 +159,7 @@ const AppRoutes = () => {
           <Route path="/cursos/:modality/:slug" element={<CourseDetails />} />
           <Route path="/tecnico-para-tecnologo" element={<TecnicoParaTecnologo />} />
           <Route path="/tecnico-por-competencia" element={<TecnicoPorCompetencia />} />
+          <Route path="/tecnico-por-competencia/inscricao" element={<InscricaoTecnicoCompetencia />} />
           <Route path="/tecnico-por-competencia/obrigado" element={<ObrigadoTecnicoCompetencia />} />
           <Route path="/certificacao-tecnica-por-competencia" element={<Navigate to="/tecnico-por-competencia" replace />} />
           <Route path="/segunda-graduacao" element={<SegundaGraduacao />} />
@@ -238,7 +240,7 @@ const AppContent = () => {
     location.pathname.startsWith("/indique-e-ganhe");
   const isPartnerPublicRoute = location.pathname.startsWith("/parceiro/");
   const isTecnicoCompetenciaRoute =
-    location.pathname.toLowerCase() === "/tecnico-por-competencia" ||
+    location.pathname.toLowerCase().startsWith("/tecnico-por-competencia") ||
     location.pathname.toLowerCase() === "/certificacao-tecnica-por-competencia";
 
   return (

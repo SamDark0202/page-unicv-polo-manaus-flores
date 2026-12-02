@@ -110,17 +110,13 @@ export async function generateTecnicoCompetenciaPdf(courses: TechnicalCompetence
 
     const colX = {
       course: margin + 3,
-      cash: margin + 82,
-      credit: margin + 110,
-      boleto: margin + 142,
-      matricula: pageWidth - margin - 3,
+      cash: margin + 118,
+      credit: pageWidth - margin - 3,
     };
 
     doc.text("Curso Técnico", colX.course, cursorY + 4.8);
     doc.text("À Vista", colX.cash, cursorY + 4.8);
-    doc.text("Cartão de Crédito", colX.credit, cursorY + 4.8);
-    doc.text("Boleto", colX.boleto, cursorY + 4.8);
-    doc.text("Matrícula", colX.matricula, cursorY + 4.8, { align: "right" });
+    doc.text("Cartão de Crédito (até 12x)", colX.credit, cursorY + 4.8, { align: "right" });
     cursorY += 8;
   };
 
@@ -161,7 +157,7 @@ export async function generateTecnicoCompetenciaPdf(courses: TechnicalCompetence
     drawColumnHeader();
 
     catCourses.forEach((c, idx) => {
-      const nameLines = doc.splitTextToSize(c.name, 76);
+      const nameLines = doc.splitTextToSize(c.name, 110);
       const rowHeight = Math.max(7, nameLines.length * 3.8 + 2);
 
       ensureSpace(rowHeight + 1);
@@ -176,10 +172,8 @@ export async function generateTecnicoCompetenciaPdf(courses: TechnicalCompetence
       doc.setFontSize(8.2);
 
       doc.text(nameLines, margin + 3, cursorY + 4.5);
-      doc.text(c.cashPrice || "-", margin + 82, cursorY + 4.5);
-      doc.text(c.creditCardInstallment || "-", margin + 110, cursorY + 4.5);
-      doc.text(c.boletoInstallment || "-", margin + 142, cursorY + 4.5);
-      doc.text(c.matriculaTax || "-", pageWidth - margin - 3, cursorY + 4.5, { align: "right" });
+      doc.text(c.cashPrice || "-", margin + 118, cursorY + 4.5);
+      doc.text(c.creditCardInstallment || "-", pageWidth - margin - 3, cursorY + 4.5, { align: "right" });
 
       cursorY += rowHeight;
     });

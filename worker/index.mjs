@@ -9,6 +9,7 @@ const API_ROUTE_LOADERS = new Map([
   ["/api/cursos", () => import("../api-server/cursos.js")],
   ["/api/imagekit-upload", () => import("../api-server/imagekit-upload.js")],
   ["/api/partner-public-lead", () => import("../api-server/partner-public-lead.js")],
+  ["/api/tecnico-competencia-inscricao", () => import("../api-server/tecnico-competencia-inscricao.js")],
   ["/api/tecnico-competencia-lead", () => import("../api-server/tecnico-competencia-lead.js")],
   ["/api/vocacional-lead", () => import("../api-server/vocacional-lead.js")],
   ["/api/webhooks", () => import("../api-server/webhooks.js")],

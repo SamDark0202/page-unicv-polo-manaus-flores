@@ -12,6 +12,14 @@ import {
   loadTechnicalCompetenceCourses,
   type TechnicalCompetenceCourse,
 } from "@/lib/technicalCompetenceStorage";
+import { getTechnicalCourseDetails } from "@/data/technicalCompetenceDetails";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Accordion,
@@ -42,6 +50,8 @@ import {
   Check,
   Sparkles,
   CreditCard,
+  DollarSign,
+  ArrowRight,
 } from "lucide-react";
 import {
   ContainerScroll,
@@ -54,133 +64,6 @@ import { trackWhatsAppClick, trackFormSubmit } from "@/lib/tracker";
 
 const WHATSAPP_PHONE = "559220201260";
 
-// --- DADOS E PREÇOS DOS CURSOS ---
-interface CourseCategory {
-  category: string;
-  courses: string[];
-}
-
-interface CoursePricing {
-  originalPrice: string;
-  cashPrice: string;
-  boletoInstallment: string;
-  creditCardInstallment: string;
-  matriculaTax: string;
-}
-
-const getCoursePricing = (categoryName: string, courseName: string): CoursePricing => {
-  const normalizedCategory = categoryName.trim().toLowerCase();
-  const normalizedCourse = courseName.trim().toLowerCase();
-
-  // Regra especial: Categoria "Ambiente e Saúde" e cursos de "Agricultura" / "Agropecuária"
-  const isSpecialCategory = normalizedCategory === "ambiente e saúde" || normalizedCategory === "ambiente e saude";
-  const isSpecialCourse =
-    normalizedCourse.includes("agricultura") ||
-    normalizedCourse.includes("agropecuaria") ||
-    normalizedCourse.includes("agropecuária");
-
-  if (isSpecialCategory || isSpecialCourse) {
-    return {
-      originalPrice: "R$ 3.597,50",
-      cashPrice: "R$ 1.439,00",
-      boletoInstallment: "12X de R$ 135,83",
-      creditCardInstallment: "12X de R$ 123,25",
-      matriculaTax: "R$ 99,00",
-    };
-  }
-
-  // Cursos gerais
-  return {
-    originalPrice: "R$ 2.100,00",
-    cashPrice: "R$ 840,00",
-    boletoInstallment: "12X de R$ 108,25",
-    creditCardInstallment: "12X de R$ 76,16",
-    matriculaTax: "R$ 99,00",
-  };
-};
-
-const COURSES_DATA: CourseCategory[] = [
-  {
-    category: "Gestão e Negócios",
-    courses: [
-      "Técnico em Administração",
-      "Técnico em Contabilidade",
-      "Técnico em Eventos",
-      "Técnico em Logística",
-      "Técnico em Secretaria Escolar",
-      "Técnico em Transações Imobiliárias",
-    ],
-  },
-  {
-    category: "Informação e Comunicação",
-    courses: [
-      "Técnico em Desenvolvimento de Sistemas",
-      "Técnico em Informática para Internet",
-    ],
-  },
-  {
-    category: "Controle e Processos Industriais",
-    courses: [
-      "Técnico em Automação Industrial",
-      "Técnico em Eletromecânica",
-      "Técnico em Eletrotécnica",
-      "Técnico em Equipamentos Biomédicos",
-      "Técnico em Manutenção de Máquinas Navais",
-      "Técnico em Refrigeração e Climatização",
-      "Técnico em Soldagem",
-    ],
-  },
-  {
-    category: "Infraestrutura",
-    courses: [
-      "Técnico em Edificações",
-      "Técnico em Design de Interiores",
-    ],
-  },
-  {
-    category: "Desenvolvimento Educacional e Social",
-    courses: ["Técnico em Tradução e Interpretação de Libras"],
-  },
-  {
-    category: "Ambiente e Saúde",
-    courses: [
-      "Técnico em Enfermagem",
-      "Técnico em Estética",
-      "Técnico em Farmácia",
-      "Técnico em Gerência em Saúde",
-      "Técnico em Meio Ambiente",
-      "Técnico em Nutrição e Dietética",
-      "Técnico em Óptica",
-      "Técnico em Radiologia",
-      "Técnico em Saúde Bucal",
-    ],
-  },
-  {
-    category: "Produção Alimentícia",
-    courses: ["Técnico em Agroindústria"],
-  },
-  {
-    category: "Recursos Naturais",
-    courses: ["Técnico em Agricultura", "Técnico em Mineração"],
-  },
-  {
-    category: "Produção Industrial",
-    courses: ["Técnico em Química"],
-  },
-  {
-    category: "Turismo, Hospitalidade e Lazer",
-    courses: ["Técnico em Guia de Turismo"],
-  },
-  {
-    category: "Segurança",
-    courses: ["Técnico em Defesa Civil", "Técnico em Segurança do Trabalho"],
-  },
-  {
-    category: "Transporte",
-    courses: ["Técnico em Trânsito"],
-  },
-];
-
 // --- 5 ETAPAS DO PROCESSO ---
 const PROCESS_STEPS = [
   {
@@ -191,7 +74,7 @@ const PROCESS_STEPS = [
       "O candidato escolhe o curso técnico estritamente compatível com sua atuação e experiência profissional comprovada na área.",
     highlights: [
       "Orientação gratuita sobre a compatibilidade com sua função",
-      "Escolha entre mais de 30 formações técnicas autorizadas",
+      "Escolha entre mais de 50 formações técnicas autorizadas",
     ],
     icon: BookOpen,
     badgeColor: "bg-blue-500/20 text-blue-400 border-blue-500/40",
@@ -417,6 +300,7 @@ export default function TecnicoPorCompetencia() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("Todos");
   const [technicalCourses, setTechnicalCourses] = useState<TechnicalCompetenceCourse[]>(loadTechnicalCompetenceCourses);
+  const [selectedCourseModal, setSelectedCourseModal] = useState<TechnicalCompetenceCourse | null>(null);
 
   useEffect(() => {
     const handleUpdate = () => setTechnicalCourses(loadTechnicalCompetenceCourses());
@@ -1007,80 +891,73 @@ export default function TecnicoPorCompetencia() {
 
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
                     {cat.courses.map((course) => {
+                      const details = getTechnicalCourseDetails(course);
                       return (
                         <div
                           key={course.id || course.name}
-                          className="bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 hover:border-blue-500/50 rounded-2xl p-5 flex flex-col justify-between transition-all duration-200 shadow-xl group hover:shadow-2xl hover:shadow-blue-950/30 relative overflow-hidden"
+                          className="bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 hover:border-blue-500/50 rounded-2xl flex flex-col justify-between transition-all duration-200 shadow-xl group hover:shadow-2xl hover:shadow-blue-950/30 relative overflow-hidden"
                         >
                           <div>
-                            {/* Header: Tag e Badge de Desconto */}
-                            <div className="flex items-center justify-between gap-2 mb-2">
-                              <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">
-                                Formação Técnica
-                              </span>
-                              <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                                <Sparkles className="h-3 w-3 text-emerald-400" /> 60% OFF
-                              </span>
+                            {/* Imagem do Curso (apenas no card da página principal) */}
+                            <div className="relative h-40 w-full overflow-hidden bg-slate-900">
+                              <img
+                                src={details.imageUrl}
+                                alt={course.name}
+                                loading="lazy"
+                                decoding="async"
+                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/35 to-transparent" />
+                              <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                                <span className="bg-slate-950/80 backdrop-blur-sm text-[10px] font-bold text-blue-300 border border-blue-400/30 uppercase tracking-wider px-2.5 py-1 rounded-full">
+                                  Formação Técnica
+                                </span>
+                                <span className="bg-emerald-500/90 text-slate-950 text-[10px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1 shadow">
+                                  <Sparkles className="h-3 w-3" /> 60% OFF
+                                </span>
+                              </div>
                             </div>
 
-                            {/* Título do Curso */}
-                            <h4 className="text-lg font-black text-white mb-4 group-hover:text-blue-300 transition-colors leading-snug">
-                              {course.name}
-                            </h4>
+                            <div className="p-5 pb-0">
+                              {/* Título do Curso */}
+                              <h4 className="text-lg font-black text-white mb-4 group-hover:text-blue-300 transition-colors leading-snug">
+                                {course.name}
+                              </h4>
 
-                            {/* Bloco de Valores Promocionais */}
-                            <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 mb-5 space-y-2.5">
-                              {/* À vista */}
-                              <div className="flex items-center justify-between gap-1 pb-2.5 border-b border-slate-800">
-                                <span className="text-xs font-bold text-slate-300">À vista:</span>
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-bold text-emerald-400">Por</span>
-                                  <span className="text-xl font-black text-emerald-400">{course.cashPrice || "R$ 840,00"}</span>
+                              {/* Bloco de Valores Promocionais */}
+                              <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 mb-5 space-y-2.5">
+                                {/* À vista */}
+                                <div className="flex items-center justify-between gap-1 pb-2.5 border-b border-slate-800">
+                                  <span className="text-xs font-bold text-slate-300">À vista:</span>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-bold text-emerald-400">Por</span>
+                                    <span className="text-xl font-black text-emerald-400">{course.cashPrice || "R$ 840,00"}</span>
+                                  </div>
                                 </div>
-                              </div>
 
-                              {/* Cartão de Crédito com Desconto Extra */}
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-slate-300 flex items-center gap-1.5 font-medium">
-                                  <CreditCard className="h-3.5 w-3.5 text-blue-400 flex-shrink-0" />
-                                  Cartão de Crédito:
-                                </span>
-                                <span className="font-bold text-white bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
-                                  Até {course.creditCardInstallment || "12X de R$ 76,16"}
-                                </span>
-                              </div>
-
-                              {/* Boleto Bancário */}
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-slate-300 flex items-center gap-1.5 font-medium">
-                                  <FileText className="h-3.5 w-3.5 text-purple-400 flex-shrink-0" />
-                                  Boleto Bancário:
-                                </span>
-                                <span className="font-bold text-slate-200">
-                                  Até {course.boletoInstallment || "12X de R$ 108,25"}
-                                </span>
-                              </div>
-
-                              {/* Taxa de Matrícula */}
-                              <div className="text-[11px] text-slate-400 text-right pt-0.5 font-medium">
-                                + Taxa de Matrícula de <span className="text-slate-300 font-bold">{course.matriculaTax || "R$ 99,00"}</span>
+                                {/* Cartão de Crédito */}
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="text-slate-300 flex items-center gap-1.5 font-medium">
+                                    <CreditCard className="h-3.5 w-3.5 text-blue-400 flex-shrink-0" />
+                                    Cartão de Crédito:
+                                  </span>
+                                  <span className="font-bold text-white bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
+                                    Até {course.creditCardInstallment || "12X de R$ 74,75"}
+                                  </span>
+                                </div>
                               </div>
                             </div>
                           </div>
 
-                          <Button
-                            size="sm"
-                            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl py-5 flex items-center justify-center shadow-lg shadow-emerald-950/30 transition-all duration-200"
-                            onClick={() => {
-                              const msg = `Olá! Tenho experiência profissional e gostaria de verificar minha compatibilidade para o curso ${course.name} por competência.`;
-                              openWhatsAppWithMessage(
-                                msg,
-                                `curso_card_${course.name}`
-                              );
-                            }}
-                          >
-                            VERIFICAR ESTE CURSO
-                          </Button>
+                          <div className="px-5 pb-5">
+                            <Button
+                              size="sm"
+                              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl py-5 flex items-center justify-center shadow-lg shadow-emerald-950/30 transition-all duration-200"
+                              onClick={() => setSelectedCourseModal(course)}
+                            >
+                              VERIFICAR ESTE CURSO
+                            </Button>
+                          </div>
                         </div>
                       );
                     })}
@@ -1498,6 +1375,129 @@ export default function TecnicoPorCompetencia() {
           </div>
         </div>
       </section>
+
+      {/* Modal de Resumo do Curso */}
+      <Dialog
+        open={!!selectedCourseModal}
+        onOpenChange={(open) => {
+          if (!open) setSelectedCourseModal(null);
+        }}
+      >
+        {selectedCourseModal && (() => {
+          const modalDetails = getTechnicalCourseDetails(selectedCourseModal);
+          return (
+            <DialogContent className="max-w-xl p-0 overflow-hidden bg-slate-950 border-slate-700 text-white rounded-2xl max-h-[92vh] overflow-y-auto">
+              {/* Banner da Imagem */}
+              <div className="relative h-48 w-full bg-slate-900">
+                <img
+                  src={modalDetails.imageUrl}
+                  alt={selectedCourseModal.name}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-transparent" />
+                <div className="absolute bottom-4 left-6 right-6">
+                  <Badge className="bg-blue-500/25 text-blue-200 border border-blue-400/40 mb-2">
+                    {selectedCourseModal.category}
+                  </Badge>
+                  <DialogHeader className="text-left space-y-0">
+                    <DialogTitle className="text-2xl font-black text-white leading-tight">
+                      {selectedCourseModal.name}
+                    </DialogTitle>
+                    <DialogDescription className="text-slate-300 text-xs mt-1">
+                      Certificação Técnica por Competência • Registro SISTEC / MEC
+                    </DialogDescription>
+                  </DialogHeader>
+                </div>
+              </div>
+
+              <div className="p-6 space-y-5">
+                {/* O que faz o profissional */}
+                <div className="space-y-1.5">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                    <Briefcase className="h-3.5 w-3.5" />
+                    O que faz o profissional
+                  </h4>
+                  <p className="text-sm text-slate-300 leading-relaxed">
+                    {modalDetails.summary}
+                  </p>
+                </div>
+
+                {/* Principais cargos */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                    <UserCheck className="h-3.5 w-3.5" />
+                    Principais cargos de atuação
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {modalDetails.roles.map((role) => (
+                      <span
+                        key={role}
+                        className="text-xs font-semibold bg-slate-900 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg"
+                      >
+                        {role}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Salário estimado */}
+                <div className="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-4 flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 flex-shrink-0">
+                    <DollarSign className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 block">
+                      Salário estimado no mercado
+                    </span>
+                    <span className="text-lg font-black text-white">
+                      {modalDetails.salaryRange}
+                    </span>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Estimativa média nacional, podendo variar conforme estado, porte da empresa e experiência.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Condições de investimento */}
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <span className="text-xs text-slate-400 block">À vista no boleto</span>
+                    <span className="text-xl font-black text-emerald-400">
+                      {selectedCourseModal.cashPrice || "R$ 840,00"}
+                    </span>
+                  </div>
+                  <div className="sm:text-right">
+                    <span className="text-xs text-slate-400 block">Ou no cartão sem juros</span>
+                    <span className="text-sm font-bold text-blue-300">
+                      Até {selectedCourseModal.creditCardInstallment || "12X de R$ 74,75"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Botão Quero Fazer */}
+                <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base py-6 rounded-xl shadow-lg shadow-emerald-950/50"
+                    onClick={() => {
+                      const chosen = selectedCourseModal;
+                      setSelectedCourseModal(null);
+                      navigate(
+                        `/tecnico-por-competencia/inscricao?curso=${encodeURIComponent(chosen.id)}`,
+                        { state: { course: chosen } }
+                      );
+                    }}
+                  >
+                    QUERO FAZER ESTE CURSO
+                    <ArrowRight className="h-5 w-5 ml-2" />
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          );
+        })()}
+      </Dialog>
 
       <Footer showPromoBanner={false} />
     </div>

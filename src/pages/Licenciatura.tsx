@@ -11,6 +11,7 @@ import { useCoursesQuery } from "@/hooks/useCourses";
 import { trackCardClick } from "@/lib/tracker";
 import { Link } from "react-router-dom";
 import { buildCoursePath } from "@/lib/courseRoute";
+import { supabaseImgUrl } from "@/lib/imageUrl";
 
 const Licenciatura = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -152,7 +153,7 @@ const Licenciatura = () => {
               <Card key={curso.id} className="group overflow-hidden border border-border/70 hover:border-primary/40 hover:shadow-elevated transition-all duration-300 hover:-translate-y-1">
                 {curso.imageUrl && (
                   <div className="relative overflow-hidden border-b">
-                    <img src={curso.imageUrl} alt={curso.name} className="aspect-video w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" />
+                    <img src={supabaseImgUrl(curso.imageUrl, 640, 80)} alt={curso.name} className="aspect-video w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
                     <div className="absolute left-3 top-3">
                       <Badge variant="secondary" className="bg-white/95 text-foreground shadow-sm">
