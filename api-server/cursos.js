@@ -66,6 +66,21 @@ const pgParseTotalPages = (html) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
 };
 
+const pgExtractPriceFromSegment = (segment) => {
+  if (!segment) return "";
+  const plainText = pgDecodeHtml(segment.replace(/<[^>]*>/g, " "));
+  const withCurrency = plainText.match(/R\$\s*([0-9][0-9.,]*)/i);
+  if (withCurrency?.[1]) return withCurrency[1].replace(/[.,]+$/, "");
+  const plainNumber = plainText.match(/(\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{1,2}|\d+)/);
+  return plainNumber ? plainNumber[1] : "";
+};
+
+const pgNormalizeOldPrice = (value) => {
+  const clean = pgSafeText(value, 50);
+  if (/^\d+\.\d$/.test(clean)) return `${clean}0`;
+  return clean;
+};
+
 const pgParseCoursesFromHtml = (html) => {
   const blocks = html.match(/<div class="item-course[\s\S]*?(?=<div class="item-course|<nav class="tutor-pagination|$)/g) || [];
   const courses = [];
@@ -75,9 +90,14 @@ const pgParseCoursesFromHtml = (html) => {
     const name = pgExtractMatch(block, /<h2\s+class="title"[^>]*>\s*<a\s+href="[^"]+"[^>]*>([\s\S]*?)<\/a>\s*<\/h2>/i);
     const imageUrl = pgExtractMatch(block, /<div class="tutor-course-thumbnail">\s*<img[^>]*src="([^"]+)"/i);
     const durationHours = pgExtractMatch(block, /Dura[çc][aã]o m[ií]nima do curso:[\s\S]*?<span class="tutor-meta-level">\s*([^<]+)\s*<\/span>/i);
-    const oldPrice = pgExtractMatch(block, /De:\s*(?:R\$\s*|(?:<[^>]*>[^<]*<\/[^>]*>\s*)?)([0-9][^<\s][^<]*)/i);
-    const currentPrice = pgExtractMatch(block, /Por:[\s\S]*?<span class="woocommerce-Price-currencySymbol">[^<]*<\/span>\s*&nbsp;\s*([^<\s][^<]*)/i);
-    const installmentPrice = pgExtractMatch(block, /1\+12x de\s*<span class="woocommerce-Price-amount amount">[\s\S]*?<span class="woocommerce-Price-currencySymbol">[^<]*<\/span>\s*&nbsp;\s*([^<\s][^<]*)/i);
+
+    const oldSegment = block.match(/De:([\s\S]*?)(?=Por:|<\/div>|<div class="course-loop-footer"|$)/i)?.[1] || "";
+    const porSegment = block.match(/Por:([\s\S]*?)(?=(?:\d+\+\d+x|\d+x)\s*de|<small|<div class="course-loop-footer"|$)/i)?.[1] || "";
+    const installmentSegment = block.match(/(?:\d+\+\d+x|\d+x)\s*de([\s\S]*?)(?=<\/div>|<small|<div class="course-loop-footer"|$)/i)?.[1] || "";
+
+    const oldPrice = pgNormalizeOldPrice(pgExtractPriceFromSegment(oldSegment));
+    const currentPrice = pgExtractPriceFromSegment(porSegment);
+    const installmentPrice = pgExtractPriceFromSegment(installmentSegment);
     if (!name || !url) continue;
     courses.push({ id: pgSlugify(name) || `curso-${courses.length + 1}`, name, url, image_url: imageUrl, duration_hours: durationHours, old_price: oldPrice, current_price: currentPrice, installment_price: installmentPrice });
   }

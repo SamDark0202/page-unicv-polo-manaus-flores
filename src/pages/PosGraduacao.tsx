@@ -88,25 +88,30 @@ const normalize = (text: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
+const parsePriceNumber = (value: string): number | null => {
+  const raw = (value || "").replace(/[^\d.,]/g, "").trim();
+  if (!raw) return null;
+  if (raw.includes(",")) {
+    const parsed = Number(raw.replace(/\./g, "").replace(",", "."));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+  if (/^\d+\.\d{1,2}$/.test(raw)) {
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+  const parsed = Number(raw.replace(/\./g, ""));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+};
+
 const formatPrice = (value: string) => {
-  const clean = (value || "").replace(/\./g, "").replace(",", ".").trim();
-  const numberValue = Number(clean);
-  if (!Number.isNaN(numberValue) && numberValue > 0) {
+  const numberValue = parsePriceNumber(value);
+  if (numberValue !== null) {
     return numberValue.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   }
   return value || "-";
 };
 
-// O preço "De" vem do site externo 100× inflado (ex: 276.990,00 em vez de 2.769,90).
-// Dividimos por 100 para exibir o valor real.
-const formatOldPrice = (value: string) => {
-  const clean = (value || "").replace(/\./g, "").replace(",", ".").trim();
-  const numberValue = Number(clean);
-  if (!Number.isNaN(numberValue) && numberValue > 0) {
-    return (numberValue / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  }
-  return value || "-";
-};
+const formatOldPrice = (value: string) => formatPrice(value);
 
 const formatDuration = (value: string) => {
   const text = (value || "").trim();
