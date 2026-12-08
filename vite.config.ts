@@ -27,6 +27,9 @@ import cursosHandler from "./api-server/cursos.js";
 import vocacionalLeadHandler from "./api-server/vocacional-lead.js";
 import tecnicoCompetenciaLeadHandler from "./api-server/tecnico-competencia-lead.js";
 import tecnicoCompetenciaInscricaoHandler from "./api-server/tecnico-competencia-inscricao.js";
+import localidadesHandler from "./api-server/localidades.js";
+import graduacaoMatriculaHandler from "./api-server/graduacao-matricula.js";
+import mercadoPagoWebhookHandler from "./api-server/mercadopago-webhook.js";
 
 async function readJsonBody(req: import("node:http").IncomingMessage) {
   const chunks: Buffer[] = [];
@@ -66,6 +69,19 @@ export default defineConfig(({ mode }) => {
   }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY && SUPABASE_SERVICE_ROLE_KEY) {
     process.env.SUPABASE_SERVICE_ROLE_KEY = SUPABASE_SERVICE_ROLE_KEY;
+  }
+  for (const key of [
+    "MERCADO_PAGO_ACCESS_TOKEN",
+    "MERCADO_PAGO_WEBHOOK_SECRET",
+    "MAKE_GRADUACAO_MATRICULA_WEBHOOK_URL",
+    "MAKE_WEBHOOK_AUTH_TOKEN",
+    "PUBLIC_SITE_URL",
+    "PUBLIC_API_URL",
+    "ALLOWED_ORIGIN",
+  ]) {
+    if (!process.env[key] && env[key]) {
+      process.env[key] = env[key];
+    }
   }
 
   const localSupabaseAdmin = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
@@ -414,6 +430,56 @@ export default defineConfig(({ mode }) => {
 
           try {
             await tecnicoCompetenciaInscricaoHandler(nodeReq, vercelRes);
+          } catch (err) {
+            const message = err instanceof Error ? err.message : "Erro interno";
+            sendJson(res, 500, { error: message });
+          }
+        });
+      },
+    },
+    {
+      name: "local-graduacao-apis",
+      apply: "serve",
+      configureServer(server) {
+        server.middlewares.use(async (req, res, next) => {
+          if (USE_REMOTE_API_IN_DEV || !req.url) return next();
+          const isLocalidades = req.url.startsWith("/api/localidades");
+          const isGraduacao = req.url.startsWith("/api/graduacao-matricula");
+          const isMpWebhook = req.url.startsWith("/api/mercadopago-webhook");
+          if (!isLocalidades && !isGraduacao && !isMpWebhook) return next();
+
+          const parsedUrl = new URL(req.url, "http://localhost");
+          const query: Record<string, string> = {};
+          for (const [k, v] of parsedUrl.searchParams.entries()) {
+            query[k] = v;
+          }
+
+          const nodeReq = Object.assign(req, { query });
+
+          let pendingStatus = 200;
+          const extraHeaders: Record<string, string> = {};
+
+          const vercelRes = {
+            status(code: number) { pendingStatus = code; return vercelRes; },
+            setHeader(name: string, value: string) { extraHeaders[name] = value; },
+            json(data: unknown) {
+              res.statusCode = pendingStatus;
+              res.setHeader("Content-Type", "application/json; charset=utf-8");
+              for (const [k, v] of Object.entries(extraHeaders)) {
+                res.setHeader(k, v);
+              }
+              res.end(JSON.stringify(data));
+            },
+          };
+
+          try {
+            if (isLocalidades) {
+              await localidadesHandler(nodeReq, vercelRes);
+            } else if (isGraduacao) {
+              await graduacaoMatriculaHandler(nodeReq, vercelRes);
+            } else {
+              await mercadoPagoWebhookHandler(nodeReq, vercelRes);
+            }
           } catch (err) {
             const message = err instanceof Error ? err.message : "Erro interno";
             sendJson(res, 500, { error: message });

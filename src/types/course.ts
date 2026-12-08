@@ -15,6 +15,14 @@ export type CourseBase = {
   curriculum: string[];
   requirements: string;
   active: boolean;
+  fullPrice: number | null;
+  boletoMonthlyPrice: number | null;
+  boletoInstallments: number | null;
+  cashPrice: number | null;
+  discountPercent: number | null;
+  enrollmentFee: number;
+  requiresFunctionalId: boolean;
+  enrollmentNote: string;
 };
 
 export type CourseInput = CourseBase & {

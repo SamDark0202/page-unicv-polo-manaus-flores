@@ -20,6 +20,7 @@ import type { Course, CourseDeliveryMode, CourseModality } from "@/types/course"
 import { generateCourseCatalogPdf, generateCourseInformationPdf } from "@/lib/courseCatalogPdf";
 import { Clock, Download, FileDown, GraduationCap, RefreshCcw } from "lucide-react";
 import { buildCoursePath } from "@/lib/courseRoute";
+import { formatBRL, getCashPrice, hasGraduationPricing } from "@/lib/graduationPricing";
 
 const modalityTabs: Array<{ value: ModalityTab; label: string }> = [
   { value: "all", label: "Todos" },
@@ -307,6 +308,21 @@ export default function CourseList({ onCreate, onEdit, canEditCourses = true }: 
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground line-clamp-2">{course.preview}</p>
+              {hasGraduationPricing(course) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">
+                    Boleto: {course.boletoInstallments}x de {formatBRL(course.boletoMonthlyPrice)}
+                  </Badge>
+                  <Badge variant="outline" className="border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">
+                    À vista: {formatBRL(getCashPrice(course))}
+                  </Badge>
+                  {course.requiresFunctionalId && (
+                    <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">
+                      Exige Carteirinha Funcional
+                    </Badge>
+                  )}
+                </div>
+              )}
               <p className="mt-2 text-xs text-muted-foreground">URL publica: {buildCoursePath(course)}</p>
             </CardContent>
           </Card>

@@ -16,9 +16,28 @@ export type DbCourse = {
   matriz_curricular: unknown;
   requisitos: string;
   ativo: boolean;
+  valor_cheio: number | string | null;
+  valor_mensalidade_boleto: number | string | null;
+  parcelas_boleto: number | string | null;
+  valor_avista: number | string | null;
+  percentual_desconto: number | string | null;
+  taxa_matricula: number | string | null;
+  exige_carteirinha_funcional: boolean | null;
+  observacao_matricula: string | null;
   created_at: string;
   updated_at: string;
 };
+
+function toNullableNumber(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function toNullableInt(value: number | string | null | undefined): number | null {
+  const parsed = toNullableNumber(value);
+  return parsed !== null ? Math.round(parsed) : null;
+}
 
 function parseCurriculum(value: unknown): string[] {
   if (!value) return [];
@@ -74,6 +93,14 @@ function dbToCourse(data: DbCourse): Course {
     curriculum: parseCurriculum(data.matriz_curricular),
     requirements: data.requisitos,
     active: data.ativo,
+    fullPrice: toNullableNumber(data.valor_cheio),
+    boletoMonthlyPrice: toNullableNumber(data.valor_mensalidade_boleto),
+    boletoInstallments: toNullableInt(data.parcelas_boleto),
+    cashPrice: toNullableNumber(data.valor_avista),
+    discountPercent: toNullableNumber(data.percentual_desconto),
+    enrollmentFee: toNullableNumber(data.taxa_matricula) ?? 99,
+    requiresFunctionalId: Boolean(data.exige_carteirinha_funcional),
+    enrollmentNote: data.observacao_matricula?.trim() ?? "",
     createdAt: data.created_at,
     updatedAt: data.updated_at,
   };
@@ -95,6 +122,14 @@ function toDbPayload(course: CourseInput) {
     matriz_curricular: course.curriculum,
     requisitos: course.requirements,
     ativo: course.active,
+    valor_cheio: course.fullPrice ?? null,
+    valor_mensalidade_boleto: course.boletoMonthlyPrice ?? null,
+    parcelas_boleto: course.boletoInstallments ?? null,
+    valor_avista: course.cashPrice ?? null,
+    percentual_desconto: course.discountPercent ?? null,
+    taxa_matricula: Number.isFinite(course.enrollmentFee) ? course.enrollmentFee : 99,
+    exige_carteirinha_funcional: Boolean(course.requiresFunctionalId),
+    observacao_matricula: course.enrollmentNote?.trim() || null,
   };
 
   if (course.id) {

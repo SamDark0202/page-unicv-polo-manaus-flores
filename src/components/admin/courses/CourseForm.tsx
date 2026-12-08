@@ -10,6 +10,7 @@ import type { Course, CourseDeliveryMode, CourseInput, CourseModality } from "@/
 import { useCourseMutations } from "@/hooks/useCourses";
 import { useToast } from "@/hooks/use-toast";
 import { slugify } from "@/utils/slugify";
+import { formatBRL, roundCurrency } from "@/lib/graduationPricing";
 
 const modalityOptions: Array<{ value: CourseModality; label: string }> = [
   { value: "bacharelado", label: "Bacharelado" },
@@ -44,6 +45,14 @@ const emptyState: FormState = {
   requirements: "",
   curriculum: [],
   active: true,
+  fullPrice: null,
+  boletoMonthlyPrice: null,
+  boletoInstallments: null,
+  cashPrice: null,
+  discountPercent: null,
+  enrollmentFee: 99,
+  requiresFunctionalId: false,
+  enrollmentNote: "",
 };
 
 function cloneCourse(course: Course | null): FormState {
@@ -62,7 +71,27 @@ function cloneCourse(course: Course | null): FormState {
     requirements: course.requirements,
     curriculum: course.curriculum,
     active: course.active,
+    fullPrice: course.fullPrice ?? null,
+    boletoMonthlyPrice: course.boletoMonthlyPrice ?? null,
+    boletoInstallments: course.boletoInstallments ?? null,
+    cashPrice: course.cashPrice ?? null,
+    discountPercent: course.discountPercent ?? null,
+    enrollmentFee: course.enrollmentFee ?? 99,
+    requiresFunctionalId: Boolean(course.requiresFunctionalId),
+    enrollmentNote: course.enrollmentNote ?? "",
   };
+}
+
+function parseOptionalNumberInput(raw: string): number | null {
+  const clean = raw.replace(",", ".").trim();
+  if (!clean) return null;
+  const parsed = Number(clean);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function parseOptionalIntInput(raw: string): number | null {
+  const parsed = parseOptionalNumberInput(raw);
+  return parsed !== null ? Math.round(parsed) : null;
 }
 
 export default function CourseForm({ course, onCancel, onSaved, readOnly = false }: Props) {
@@ -295,6 +324,160 @@ export default function CourseForm({ course, onCancel, onSaved, readOnly = false
               disabled={readOnly}
             />
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Valores e Condições de Matrícula</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <Label>Valor cheio mensal (R$)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Ex: 543.94"
+                value={form.fullPrice ?? ""}
+                onChange={(event) => updateField("fullPrice", parseOptionalNumberInput(event.target.value))}
+                disabled={readOnly}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">Preço riscado de referência ("De R$ ...")</p>
+            </div>
+            <div>
+              <Label>Mensalidade no boleto (R$)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Ex: 149.00"
+                value={form.boletoMonthlyPrice ?? ""}
+                onChange={(event) => updateField("boletoMonthlyPrice", parseOptionalNumberInput(event.target.value))}
+                disabled={readOnly}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">Valor promocional parcelado no boleto</p>
+            </div>
+            <div>
+              <Label>Parcelas no boleto (meses)</Label>
+              <Input
+                type="number"
+                step="1"
+                min="1"
+                max="72"
+                placeholder="Ex: 36"
+                value={form.boletoInstallments ?? ""}
+                onChange={(event) => updateField("boletoInstallments", parseOptionalIntInput(event.target.value))}
+                disabled={readOnly}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">Duração em meses (18, 24, 30, 36, 48...)</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <Label>Valor à vista com desconto (R$)</Label>
+                {!readOnly && form.boletoMonthlyPrice && form.boletoInstallments && (
+                  <button
+                    type="button"
+                    className="text-[11px] font-semibold text-primary hover:underline"
+                    onClick={() => {
+                      const total = (form.boletoMonthlyPrice || 0) * (form.boletoInstallments || 0);
+                      updateField("cashPrice", roundCurrency(total * 0.95));
+                    }}
+                  >
+                    Calcular -5%
+                  </button>
+                )}
+              </div>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Ex: 5095.66"
+                value={form.cashPrice ?? ""}
+                onChange={(event) => updateField("cashPrice", parseOptionalNumberInput(event.target.value))}
+                disabled={readOnly}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">1 parcela (Pix, boleto à vista ou cartão)</p>
+            </div>
+            <div>
+              <Label>Percentual de bolsa / desconto (%)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                placeholder="Ex: 65.76"
+                value={form.discountPercent ?? ""}
+                onChange={(event) => updateField("discountPercent", parseOptionalNumberInput(event.target.value))}
+                disabled={readOnly}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">Exibido no selo de bolsa do card</p>
+            </div>
+            <div>
+              <Label>Taxa de matrícula — Boleto (R$)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="99.00"
+                value={form.enrollmentFee}
+                onChange={(event) => updateField("enrollmentFee", parseOptionalNumberInput(event.target.value) ?? 99)}
+                disabled={readOnly}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">Padrão R$ 99,00 via Mercado Pago (à vista é isento de checkout)</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t">
+            <div className="flex items-start gap-3 rounded-lg border p-3 bg-muted/30">
+              <Switch
+                checked={form.requiresFunctionalId}
+                onCheckedChange={(value) => updateField("requiresFunctionalId", value)}
+                disabled={readOnly}
+              />
+              <div>
+                <p className="text-sm font-medium">Exigir Carteira Funcional / Contracheque recente</p>
+                <p className="text-xs text-muted-foreground">
+                  Habilita upload obrigatório de comprovação funcional na ficha de matrícula (ex.: Segurança Pública, Serviços Penais).
+                </p>
+              </div>
+            </div>
+            <div>
+              <Label>Observação especial de matrícula (opcional)</Label>
+              <Input
+                value={form.enrollmentNote}
+                onChange={(event) => updateField("enrollmentNote", event.target.value)}
+                placeholder="Ex: Obrigatório comprovação funcional (carteira funcional ou contracheque)"
+                disabled={readOnly}
+              />
+            </div>
+          </div>
+
+          {form.boletoMonthlyPrice && form.boletoInstallments && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 mb-1">
+                Prévia de exibição no site
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm">
+                {form.fullPrice ? (
+                  <span className="line-through text-muted-foreground">De {formatBRL(form.fullPrice)}/mês</span>
+                ) : null}
+                <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                  Boleto: {form.boletoInstallments}x de {formatBRL(form.boletoMonthlyPrice)}
+                </span>
+                {form.cashPrice ? (
+                  <span className="font-semibold text-foreground">
+                    À vista: {formatBRL(form.cashPrice)}
+                  </span>
+                ) : null}
+                <span className="text-muted-foreground">Taxa: {formatBRL(form.enrollmentFee)}</span>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 

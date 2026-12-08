@@ -1,0 +1,164 @@
+{
+  "name": "Unicive Polo Flores — Matrícula Graduação (Seguro + PDF + Mercado Pago)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {},
+      "mapper": {},
+      "metadata": {
+        "designer": { "x": 0, "y": 0 },
+        "restore": {},
+        "expect": [
+          { "name": "origem", "type": "text" },
+          { "name": "evento", "type": "text" },
+          { "name": "protocolo", "type": "text" },
+          { "name": "nome", "type": "text" },
+          { "name": "primeiro_nome", "type": "text" },
+          { "name": "email", "type": "text" },
+          { "name": "celular", "type": "text" },
+          { "name": "cpf", "type": "text" },
+          { "name": "curso", "type": "text" },
+          { "name": "modalidade", "type": "text" },
+          { "name": "modalidade_entrega", "type": "text" },
+          { "name": "polo_semipresencial", "type": "text" },
+          { "name": "forma_pagamento", "type": "text" },
+          { "name": "forma_pagamento_codigo", "type": "text" },
+          { "name": "valor_parcela", "type": "text" },
+          { "name": "valor_total", "type": "text" },
+          { "name": "taxa_matricula", "type": "text" },
+          { "name": "assunto_equipe", "type": "text" },
+          { "name": "email_html_equipe", "type": "text" },
+          { "name": "assunto_aluno", "type": "text" },
+          { "name": "email_html_aluno", "type": "text" },
+          { "name": "documentos_pdf_filename", "type": "text" },
+          { "name": "documentos_pdf_url", "type": "text" },
+          { "name": "documentos_pdf_base64", "type": "text" }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": { "x": 300, "y": 0 }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "google-email:ActionSendEmail",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "Rota 1 — Pagamento À Vista",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.evento}}",
+                      "b": "ficha_avista_recebida",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": ["SUBSTITUIR_EMAIL_EQUIPE@unicivepoloam.com.br"],
+                "subject": "{{1.assunto_equipe}}",
+                "content": "{{1.email_html_equipe}}",
+                "attachments": [
+                  {
+                    "fileName": "{{1.documentos_pdf_filename}}",
+                    "data": "{{if(1.documentos_pdf_base64; toBinary(1.documentos_pdf_base64; \"base64\"); emptystring)}}"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": { "x": 620, "y": -140 }
+              }
+            },
+            {
+              "id": 4,
+              "module": "google-email:ActionSendEmail",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "to": ["{{1.email}}"],
+                "subject": "{{1.assunto_aluno}}",
+                "content": "{{1.email_html_aluno}}"
+              },
+              "metadata": {
+                "designer": { "x": 920, "y": -140 }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 5,
+              "module": "google-email:ActionSendEmail",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "Rota 2 — Boleto (Taxa de Matrícula Paga)",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.evento}}",
+                      "b": "taxa_matricula_paga",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": ["SUBSTITUIR_EMAIL_EQUIPE@unicivepoloam.com.br"],
+                "subject": "{{1.assunto_equipe}}",
+                "content": "{{1.email_html_equipe}}",
+                "attachments": [
+                  {
+                    "fileName": "{{1.documentos_pdf_filename}}",
+                    "data": "{{if(1.documentos_pdf_base64; toBinary(1.documentos_pdf_base64; \"base64\"); emptystring)}}"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": { "x": 620, "y": 140 }
+              }
+            },
+            {
+              "id": 6,
+              "module": "google-email:ActionSendEmail",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "to": ["{{1.email}}"],
+                "subject": "{{1.assunto_aluno}}",
+                "content": "{{1.email_html_aluno}}"
+              },
+              "metadata": {
+                "designer": { "x": 920, "y": 140 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false
+    }
+  }
+}

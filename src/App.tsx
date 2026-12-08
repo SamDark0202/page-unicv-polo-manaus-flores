@@ -39,6 +39,8 @@ const TecnicoParaTecnologo = lazy(() => import("./pages/TecnicoParaTecnologo"));
 const TecnicoPorCompetencia = lazy(() => import("./pages/TecnicoPorCompetencia"));
 const InscricaoTecnicoCompetencia = lazy(() => import("./pages/InscricaoTecnicoCompetencia"));
 const ObrigadoTecnicoCompetencia = lazy(() => import("./pages/ObrigadoTecnicoCompetencia"));
+const InscricaoGraduacao = lazy(() => import("./pages/InscricaoGraduacao"));
+const ConfirmacaoGraduacao = lazy(() => import("./pages/ConfirmacaoGraduacao"));
 const SegundaGraduacao = lazy(() => import("./pages/SegundaGraduacao"));
 const PosGraduacao = lazy(() => import("./pages/PosGraduacao"));
 const Parcerias = lazy(() => import("./pages/Parcerias"));
@@ -126,6 +128,7 @@ const AppRoutes = () => {
   const isTecnicoCompetenciaRoute =
     location.pathname.toLowerCase().startsWith("/tecnico-por-competencia") ||
     location.pathname.toLowerCase() === "/certificacao-tecnica-por-competencia";
+  const isGraduacaoMatriculaRoute = location.pathname.toLowerCase().startsWith("/graduacao/matricula");
 
   const isObrigadoRoute = location.pathname.toLowerCase().includes("obrigado");
 
@@ -136,6 +139,7 @@ const AppRoutes = () => {
     isPartnerPublicRoute ||
     isVocationalTestRoute ||
     isTecnicoCompetenciaRoute ||
+    isGraduacaoMatriculaRoute ||
     isObrigadoRoute;
 
   const showWhatsApp =
@@ -157,6 +161,8 @@ const AppRoutes = () => {
           <Route path="/licenciatura" element={<Licenciatura />} />
           <Route path="/tecnologo" element={<Tecnologo />} />
           <Route path="/cursos/:modality/:slug" element={<CourseDetails />} />
+          <Route path="/graduacao/matricula" element={<InscricaoGraduacao />} />
+          <Route path="/graduacao/matricula/confirmacao" element={<ConfirmacaoGraduacao />} />
           <Route path="/tecnico-para-tecnologo" element={<TecnicoParaTecnologo />} />
           <Route path="/tecnico-por-competencia" element={<TecnicoPorCompetencia />} />
           <Route path="/tecnico-por-competencia/inscricao" element={<InscricaoTecnicoCompetencia />} />
@@ -242,6 +248,7 @@ const AppContent = () => {
   const isTecnicoCompetenciaRoute =
     location.pathname.toLowerCase().startsWith("/tecnico-por-competencia") ||
     location.pathname.toLowerCase() === "/certificacao-tecnica-por-competencia";
+  const isGraduacaoMatriculaRoute = location.pathname.toLowerCase().startsWith("/graduacao/matricula");
 
   return (
     <div
@@ -251,7 +258,8 @@ const AppContent = () => {
         isPartnershipFlow ||
         isPartnerPublicRoute ||
         isVocationalTestRoute ||
-        isTecnicoCompetenciaRoute
+        isTecnicoCompetenciaRoute ||
+        isGraduacaoMatriculaRoute
           ? "min-h-screen"
           : "pt-[90px] min-h-screen"
       }

@@ -7,7 +7,10 @@ const API_ROUTE_LOADERS = new Map([
   ["/api/admin-session", () => import("../api-server/admin-session.js")],
   ["/api/admin-users", () => import("../api-server/admin-users.js")],
   ["/api/cursos", () => import("../api-server/cursos.js")],
+  ["/api/graduacao-matricula", () => import("../api-server/graduacao-matricula.js")],
   ["/api/imagekit-upload", () => import("../api-server/imagekit-upload.js")],
+  ["/api/localidades", () => import("../api-server/localidades.js")],
+  ["/api/mercadopago-webhook", () => import("../api-server/mercadopago-webhook.js")],
   ["/api/partner-public-lead", () => import("../api-server/partner-public-lead.js")],
   ["/api/tecnico-competencia-inscricao", () => import("../api-server/tecnico-competencia-inscricao.js")],
   ["/api/tecnico-competencia-lead", () => import("../api-server/tecnico-competencia-lead.js")],
@@ -113,9 +116,10 @@ async function buildNodeLikeRequest(request) {
   let rawBytes = null;
   const method = String(request.method || "GET").toUpperCase();
   const canHaveBody = method !== "GET" && method !== "HEAD";
+  const contentType = headers["content-type"] || "";
+  const isMultipart = contentType.includes("multipart/form-data");
 
-  if (canHaveBody) {
-    const contentType = headers["content-type"] || "";
+  if (canHaveBody && !isMultipart) {
     const cloned = request.clone();
     rawBytes = await cloned.arrayBuffer().catch(() => null);
 
@@ -144,6 +148,7 @@ async function buildNodeLikeRequest(request) {
     headers,
     query: toQueryObject(url),
     body,
+    rawRequest: request,
     [Symbol.asyncIterator]: rawChunkIterator,
     socket: {
       remoteAddress: headers["cf-connecting-ip"] || null,
