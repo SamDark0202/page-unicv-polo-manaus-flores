@@ -52,84 +52,69 @@ function normalizeCouponRow(row: Record<string, unknown>): GraduationCoupon {
   };
 }
 
-export async function listGraduationCoupons(): Promise<GraduationCoupon[]> {
-  const { data, error } = await adminSupabase
-    .from("graduacao_cupons")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw new Error(error.message || "Não foi possível carregar os cupons.");
+async function getAdminAuthHeaders(): Promise<Record<string, string>> {
+  const { data, error } = await adminSupabase.auth.getSession();
+  if (error) throw error;
+  const token = data.session?.access_token;
+  if (!token) {
+    throw new Error("Sessão administrativa expirada. Faça login novamente.");
   }
+  return {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
 
-  return (data || []).map((row) => normalizeCouponRow(row as Record<string, unknown>));
+export async function listGraduationCoupons(): Promise<GraduationCoupon[]> {
+  const headers = await getAdminAuthHeaders();
+  const res = await fetch("/api/admin-coupons", { method: "GET", headers });
+  const body = (await res.json().catch(() => ({}))) as { coupons?: Record<string, unknown>[]; error?: string };
+  if (!res.ok) {
+    throw new Error(body.error || "Não foi possível carregar os cupons.");
+  }
+  return (body.coupons || []).map((row) => normalizeCouponRow(row));
 }
 
 export async function createGraduationCoupon(input: GraduationCouponInput): Promise<GraduationCoupon> {
-  const cleanCode = input.codigo.trim().toUpperCase().replace(/\s+/g, "");
-  const { data, error } = await adminSupabase
-    .from("graduacao_cupons")
-    .insert({
-      codigo: cleanCode,
-      descricao: input.descricao?.trim() || null,
-      tipo_desconto: input.tipo_desconto,
-      valor_desconto: Number(input.valor_desconto),
-      aplicar_em: input.aplicar_em,
-      uso_maximo: input.uso_maximo && input.uso_maximo > 0 ? Math.round(input.uso_maximo) : null,
-      valido_de: input.valido_de || null,
-      valido_ate: input.valido_ate || null,
-      ativo: input.ativo,
-    })
-    .select("*")
-    .single();
-
-  if (error) {
-    if (error.code === "23505") {
-      throw new Error(`Já existe um cupom cadastrado com o código "${cleanCode}".`);
-    }
-    throw new Error(error.message || "Não foi possível criar o cupom.");
+  const headers = await getAdminAuthHeaders();
+  const res = await fetch("/api/admin-coupons", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(input),
+  });
+  const body = (await res.json().catch(() => ({}))) as { coupon?: Record<string, unknown>; error?: string };
+  if (!res.ok || !body.coupon) {
+    throw new Error(body.error || "Não foi possível criar o cupom.");
   }
-
-  return normalizeCouponRow(data as Record<string, unknown>);
+  return normalizeCouponRow(body.coupon);
 }
 
 export async function updateGraduationCoupon(
   id: string,
   input: Partial<GraduationCouponInput>
 ): Promise<GraduationCoupon> {
-  const payload: Record<string, unknown> = {};
-  if (input.codigo !== undefined) payload.codigo = input.codigo.trim().toUpperCase().replace(/\s+/g, "");
-  if (input.descricao !== undefined) payload.descricao = input.descricao?.trim() || null;
-  if (input.tipo_desconto !== undefined) payload.tipo_desconto = input.tipo_desconto;
-  if (input.valor_desconto !== undefined) payload.valor_desconto = Number(input.valor_desconto);
-  if (input.aplicar_em !== undefined) payload.aplicar_em = input.aplicar_em;
-  if (input.uso_maximo !== undefined) {
-    payload.uso_maximo = input.uso_maximo && input.uso_maximo > 0 ? Math.round(input.uso_maximo) : null;
+  const headers = await getAdminAuthHeaders();
+  const res = await fetch("/api/admin-coupons", {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ id, ...input }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { coupon?: Record<string, unknown>; error?: string };
+  if (!res.ok || !body.coupon) {
+    throw new Error(body.error || "Não foi possível atualizar o cupom.");
   }
-  if (input.valido_de !== undefined) payload.valido_de = input.valido_de || null;
-  if (input.valido_ate !== undefined) payload.valido_ate = input.valido_ate || null;
-  if (input.ativo !== undefined) payload.ativo = input.ativo;
-
-  const { data, error } = await adminSupabase
-    .from("graduacao_cupons")
-    .update(payload)
-    .eq("id", id)
-    .select("*")
-    .single();
-
-  if (error) {
-    if (error.code === "23505") {
-      throw new Error("Já existe outro cupom cadastrado com este código.");
-    }
-    throw new Error(error.message || "Não foi possível atualizar o cupom.");
-  }
-
-  return normalizeCouponRow(data as Record<string, unknown>);
+  return normalizeCouponRow(body.coupon);
 }
 
 export async function deleteGraduationCoupon(id: string): Promise<void> {
-  const { error } = await adminSupabase.from("graduacao_cupons").delete().eq("id", id);
-  if (error) {
-    throw new Error(error.message || "Não foi possível excluir o cupom.");
+  const headers = await getAdminAuthHeaders();
+  const res = await fetch(`/api/admin-coupons?id=${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers,
+  });
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Error(body.error || "Não foi possível excluir o cupom.");
   }
 }

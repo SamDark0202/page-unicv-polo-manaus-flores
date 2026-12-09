@@ -1,6 +1,7 @@
 const API_ROUTE_LOADERS = new Map([
   ["/api/admin-audit-logs", () => import("../api-server/admin-audit-logs.js")],
   ["/api/admin-commissions", () => import("../api-server/admin-commissions.js")],
+  ["/api/admin-coupons", () => import("../api-server/admin-coupons.js")],
   ["/api/admin-indications", () => import("../api-server/admin-indications.js")],
   ["/api/admin-partner-access", () => import("../api-server/admin-partner-access.js")],
   ["/api/admin-partners", () => import("../api-server/admin-partners.js")],
