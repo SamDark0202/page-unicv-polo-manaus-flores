@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ChevronLeft, ChevronRight, FileText, GraduationCap, LogOut, Moon, Sun, BarChart3, Settings, UsersRound, ClipboardList } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, GraduationCap, LogOut, Moon, Sun, BarChart3, Settings, UsersRound, ClipboardList, Ticket } from "lucide-react";
 import LoginGate from "../components/admin/LoginGate";
 import PostList from "../components/admin/PostList";
 import PostEditor from "../components/admin/PostEditor";
 import CourseManager from "@/components/admin/courses/CourseManager";
+import CouponManager from "@/components/admin/coupons/CouponManager";
 import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 import PartnerHub from "@/components/admin/partners/PartnerHub";
 import AdminSettingsHub from "@/components/admin/settings/AdminSettingsHub";
@@ -17,7 +18,7 @@ import { useAdminAuth } from "@/contexts/AuthContext";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 
 type BlogView = "list" | "editor";
-type AdminSection = "blog" | "courses" | "analytics" | "partners" | "settings" | "vocacional";
+type AdminSection = "blog" | "courses" | "coupons" | "analytics" | "partners" | "settings" | "vocacional";
 
 type SidebarItem = {
   value: AdminSection;
@@ -88,6 +89,10 @@ export default function Controle() {
       );
     }
 
+    if (section === "coupons") {
+      return <CouponManager canManage={role === "administrador"} />;
+    }
+
     if (section === "courses") {
       const allowedSections = role === "vendedor"
         ? (["courses", "technical-competence", "pos-graduacao", "technical-to-technologist", "second-graduation"] as const)
@@ -127,6 +132,7 @@ export default function Controle() {
             { value: "partners", label: "Gestão de Parcerias", description: "Cadastro, CRM e comissões", icon: UsersRound, group: "Gestão de Parcerias" },
             { value: "blog", label: "Gestão de Blog", description: "Posts, capas e SEO", icon: FileText },
             { value: "courses", label: "Gestão de Cursos", description: "Modalidades e ofertas", icon: GraduationCap },
+            { value: "coupons", label: "Cupons de Desconto", description: "Cupons para taxa e matrícula", icon: Ticket },
             { value: "vocacional", label: "Teste Vocacional", description: "Leads e resultados do teste", icon: ClipboardList },
           ] satisfies SidebarItem[])),
     ...(permissions.canSeeSettings
@@ -142,6 +148,8 @@ export default function Controle() {
       ? "Gestão de Parcerias"
     : section === "settings"
       ? "Configurações"
+    : section === "coupons"
+      ? "Cupons de Desconto"
     : section === "vocacional"
       ? "Teste Vocacional"
     : isBlogSection
@@ -155,6 +163,8 @@ export default function Controle() {
       ? "Centralize parceiros, pipeline comercial e financeiro em uma única experiência operacional."
     : section === "settings"
       ? "Controle usuários internos, perfis de acesso e trilhas de auditoria do sistema."
+    : section === "coupons"
+      ? "Crie e gerencie códigos promocionais para a taxa de matrícula e planos de graduação."
     : section === "vocacional"
       ? "Monitore os leads e resultados gerados pelo teste vocacional."
     : isBlogSection
@@ -306,11 +316,11 @@ export default function Controle() {
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">
-                  {isPartnersGroup ? "Gestão de Parcerias" : section === "analytics" ? "Analytics" : section === "vocacional" ? "Teste Vocacional" : isBlogSection ? "Gestão de Blog" : "Gestão de Cursos"}
+                  {isPartnersGroup ? "Gestão de Parcerias" : section === "analytics" ? "Analytics" : section === "coupons" ? "Cupons de Desconto" : section === "vocacional" ? "Teste Vocacional" : isBlogSection ? "Gestão de Blog" : "Gestão de Cursos"}
                 </p>
                 <h1 className="text-2xl font-bold">{pageTitle}</h1>
                 <p className="text-sm text-muted-foreground">{pageSubtitle}</p>
-                <div className="mt-4 flex gap-2 md:hidden">
+                <div className="mt-4 flex flex-wrap gap-2 md:hidden">
                   {sidebarItems.map((item) => (
                     <Button
                       key={item.value}

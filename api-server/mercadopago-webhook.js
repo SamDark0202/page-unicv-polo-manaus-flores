@@ -214,6 +214,7 @@ function buildPaymentConfirmedTeamEmailHtml(row, paymentId, amountPaid, pdfUrl, 
                 ${buildRow("Valor Total do Curso", formatBRL(row.valor_total))}
                 ${buildRow("1ª Mensalidade", formatDatePtBr(row.data_primeira_mensalidade))}
                 ${buildRow("Dia Preferencial de Vencimento", `Todo dia ${row.dia_vencimento_mensalidades}`)}
+                ${row.cupom_codigo ? buildRow("Cupom Aplicado", row.cupom_codigo) : ""}
                 ${buildRow("Taxa de Matrícula (Mercado Pago)", `${formatBRL(amountPaid)} — APROVADA (ID: ${paymentId})`)}
               </table>
             </td>

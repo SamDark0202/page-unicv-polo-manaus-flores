@@ -60,6 +60,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Ticket,
   Upload,
   User,
   X,
@@ -67,6 +68,21 @@ import {
 
 type PaymentMethod = "boleto_parcelado" | "avista";
 type IdDocumentType = "rg" | "cnh";
+
+type AppliedCoupon = {
+  codigo: string;
+  descricao: string | null;
+  tipoDesconto: "percentual" | "valor_fixo";
+  valorDesconto: number;
+  aplicarEm: "taxa_matricula" | "curso_avista" | "curso_boleto";
+  descontoTaxa: number;
+  taxaFinal: number;
+  descontoCurso: number;
+  parcelas: number;
+  valorParcelaFinal: number;
+  valorTotalFinal: number;
+  isentoTaxa: boolean;
+};
 
 type DocKey =
   | "rgFrenteVerso"
@@ -144,10 +160,10 @@ function formatFileSize(bytes: number): string {
 
 function isAcceptedDocumentFile(file: File): boolean {
   const mime = (file.type || "").toLowerCase();
-  if (mime === "application/pdf" || mime === "image/jpeg" || mime === "image/png" || mime === "image/webp") {
+  if (mime === "application/pdf" || mime.startsWith("image/")) {
     return true;
   }
-  return /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
+  return /\.(pdf|jpe?g|jfif|png|webp|gif|bmp|avif)$/i.test(file.name);
 }
 
 export default function InscricaoGraduacao() {
@@ -165,6 +181,12 @@ export default function InscricaoGraduacao() {
   const [isLookingUpCep, setIsLookingUpCep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitProgress, setSubmitProgress] = useState<string>("");
+
+  // Cupom de desconto (Passo 4)
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
 
   // Checkout Pro redirect state (Etapa 5 — somente boleto)
   const [checkoutInfo, setCheckoutInfo] = useState<{
@@ -344,8 +366,82 @@ export default function InscricaoGraduacao() {
 
   const cashPrice = selectedCourse ? getCashPrice(selectedCourse) : null;
   const cashSavings = selectedCourse ? getCashSavings(selectedCourse) : null;
-  const boletoTotal = selectedCourse ? getBoletoTotal(selectedCourse) : null;
   const enrollmentFee = selectedCourse?.enrollmentFee ?? 99;
+
+  const effectiveEnrollmentFee =
+    formData.formaPagamento === "boleto_parcelado"
+      ? appliedCoupon?.aplicarEm === "taxa_matricula"
+        ? appliedCoupon.taxaFinal
+        : enrollmentFee
+      : 0;
+
+  const effectiveCashPrice =
+    formData.formaPagamento === "avista" && appliedCoupon?.aplicarEm === "curso_avista"
+      ? appliedCoupon.valorTotalFinal
+      : cashPrice;
+
+  const effectiveBoletoInstallmentValue =
+    formData.formaPagamento === "boleto_parcelado" && appliedCoupon?.aplicarEm === "curso_boleto"
+      ? appliedCoupon.valorParcelaFinal
+      : selectedBoletoOption?.installmentValue ?? null;
+
+  const isFeeExemptByCoupon =
+    formData.formaPagamento === "boleto_parcelado" && Boolean(appliedCoupon?.isentoTaxa) && effectiveEnrollmentFee === 0;
+
+  // Limpa cupom se mudar curso, modalidade de pagamento ou parcelas (evita valor defasado)
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    const stillCompatible =
+      (appliedCoupon.aplicarEm === "curso_avista" && formData.formaPagamento === "avista") ||
+      ((appliedCoupon.aplicarEm === "taxa_matricula" || appliedCoupon.aplicarEm === "curso_boleto") &&
+        formData.formaPagamento === "boleto_parcelado" &&
+        (appliedCoupon.aplicarEm !== "curso_boleto" || appliedCoupon.parcelas === formData.parcelasBoleto));
+    if (!stillCompatible) {
+      setAppliedCoupon(null);
+      setCouponError(null);
+    }
+  }, [selectedCourse?.id, formData.formaPagamento, formData.parcelasBoleto]);
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase().replace(/\s+/g, "");
+    if (!code) {
+      setCouponError("Digite o código do cupom.");
+      return;
+    }
+    if (!selectedCourse) return;
+
+    setIsValidatingCoupon(true);
+    setCouponError(null);
+    try {
+      const qs = new URLSearchParams({
+        cupom: code,
+        courseId: selectedCourse.id,
+        formaPagamento: formData.formaPagamento,
+        parcelas: String(selectedBoletoOption?.count || formData.parcelasBoleto || 36),
+      });
+      const res = await fetch(`/api/graduacao-matricula?${qs.toString()}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.valid) {
+        setAppliedCoupon(null);
+        setCouponError(data?.error || "Cupom inválido ou indisponível.");
+        return;
+      }
+      setAppliedCoupon(data as AppliedCoupon);
+      setCouponInput(data.codigo || code);
+      setCouponError(null);
+      toast.success(`Cupom ${data.codigo} aplicado!`);
+    } catch {
+      setCouponError("Não foi possível validar o cupom agora. Tente novamente.");
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError(null);
+  };
 
   // Opções para SearchableSelect
   const countryOptions = useMemo(
@@ -716,6 +812,7 @@ export default function InscricaoGraduacao() {
         documentosIncluidos: merged.includedLabels,
         lgpdAceito: formData.lgpdAceito,
         website_hp: formData.website_hp,
+        cupomCodigo: appliedCoupon?.codigo || null,
         returnOrigin: typeof window !== "undefined" ? window.location.origin : "",
       };
 
@@ -754,7 +851,7 @@ export default function InscricaoGraduacao() {
               nome: formData.nome.trim(),
               curso: selectedCourse.name,
               modalidade: COURSE_MODALITY_LABEL[selectedCourse.modality],
-              valorAvista: cashPrice,
+              valorAvista: effectiveCashPrice,
               prazoPagamentoAvista: cashDeadlineIso,
               poloSemipresencial: isSemipresencial ? selectedPoloObj?.fullLabel || null : null,
             },
@@ -763,12 +860,31 @@ export default function InscricaoGraduacao() {
         return;
       }
 
-      // Fluxo Boleto: redireciona para o Mercado Pago Checkout Pro (taxa de matrícula R$ 99,00)
+      // Fluxo Boleto com isenção 100% na taxa via cupom -> vai direto para confirmação!
+      if (result.isentoCupom) {
+        toast.success(`Matrícula confirmada com cupom ${result.cupomCodigo || appliedCoupon?.codigo || ""}!`);
+        navigate(
+          `/graduacao/matricula/confirmacao?modo=boleto&status=approved&ref=${encodeURIComponent(result.protocolo || "")}`,
+          {
+            replace: true,
+            state: {
+              protocolo: result.protocolo,
+              nome: formData.nome.trim(),
+              curso: selectedCourse.name,
+              modalidade: COURSE_MODALITY_LABEL[selectedCourse.modality],
+              poloSemipresencial: isSemipresencial ? selectedPoloObj?.fullLabel || null : null,
+            },
+          }
+        );
+        return;
+      }
+
+      // Fluxo Boleto: redireciona para o Mercado Pago Checkout Pro
       toast.success("Ficha e documentos salvos! Redirecionando para a taxa de matrícula...");
       setCheckoutInfo({
         protocolo: result.protocolo || "",
         checkoutUrl: result.checkoutUrl || null,
-        taxaMatricula: result.taxaMatricula ?? enrollmentFee,
+        taxaMatricula: result.taxaMatricula ?? effectiveEnrollmentFee,
         pendingCheckoutConfig: Boolean(result.pendingCheckoutConfig),
       });
       setStep(5);
@@ -1675,7 +1791,7 @@ export default function InscricaoGraduacao() {
                             fileInputRefs.current[doc.key] = el;
                           }}
                           type="file"
-                          accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                          accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.avif,application/pdf,image/*"
                           className="hidden"
                           onChange={(e) => {
                             const f = e.target.files?.[0] || null;
@@ -2021,6 +2137,70 @@ export default function InscricaoGraduacao() {
                 </div>
               )}
 
+              {/* Cupom de Desconto (opcional, minimalista e mobile-first) */}
+              <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 sm:p-4 space-y-2.5">
+                <Label htmlFor="cupomDesconto" className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                  <Ticket className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                  Cupom de desconto <span className="text-slate-500 font-normal">(opcional)</span>
+                </Label>
+
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold text-emerald-300 font-mono truncate">
+                        {appliedCoupon.codigo}
+                      </p>
+                      <p className="text-[11px] text-emerald-200/90 mt-0.5">
+                        {appliedCoupon.isentoTaxa
+                          ? "Isenção total da taxa de matrícula aplicada"
+                          : appliedCoupon.descontoTaxa > 0
+                          ? `Desconto de ${formatBRL(appliedCoupon.descontoTaxa)} na taxa de matrícula`
+                          : `Desconto de ${formatBRL(appliedCoupon.descontoCurso)} aplicado`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      aria-label="Remover cupom"
+                      className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 shrink-0"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Input
+                      id="cupomDesconto"
+                      maxLength={40}
+                      placeholder="Digite seu código"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""));
+                        if (couponError) setCouponError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleApplyCoupon();
+                        }
+                      }}
+                      className="bg-slate-900 border-slate-700 text-slate-100 placeholder:text-slate-500 h-11 sm:h-10 font-mono uppercase flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isValidatingCoupon || !couponInput.trim()}
+                      onClick={handleApplyCoupon}
+                      className="border-emerald-500/50 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 hover:text-white h-11 sm:h-10 px-5 shrink-0 font-bold"
+                    >
+                      {isValidatingCoupon ? <Loader2 className="h-4 w-4 animate-spin" /> : "Aplicar"}
+                    </Button>
+                  </div>
+                )}
+
+                {couponError && <p className="text-xs text-red-400">{couponError}</p>}
+              </div>
+
               {/* Termo de Consentimento LGPD */}
               <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 sm:p-4">
                 <label className="flex items-start gap-3 cursor-pointer">
@@ -2069,16 +2249,32 @@ export default function InscricaoGraduacao() {
                   <span className="text-slate-300 font-semibold">Plano</span>
                   <span className="font-extrabold text-emerald-400 text-right tabular-nums">
                     {formData.formaPagamento === "avista"
-                      ? `À Vista • ${formatBRL(cashPrice)}`
-                      : selectedBoletoOption
-                      ? selectedBoletoOption.label
+                      ? `À Vista • ${formatBRL(effectiveCashPrice)}`
+                      : selectedBoletoOption && effectiveBoletoInstallmentValue !== null
+                      ? `${selectedBoletoOption.count}x de ${formatBRL(effectiveBoletoInstallmentValue)}`
                       : "-"}
                   </span>
                 </div>
+                {appliedCoupon && (
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <span className="text-slate-400">Cupom ({appliedCoupon.codigo})</span>
+                    <span className="font-semibold text-emerald-400 tabular-nums shrink-0">
+                      -{formatBRL(appliedCoupon.descontoTaxa > 0 ? appliedCoupon.descontoTaxa : appliedCoupon.descontoCurso)}
+                    </span>
+                  </div>
+                )}
                 {formData.formaPagamento === "boleto_parcelado" && (
                   <div className="flex items-center justify-between gap-3 text-xs">
-                    <span className="text-slate-400">Taxa de matrícula (Mercado Pago)</span>
-                    <span className="font-bold text-white tabular-nums shrink-0">{formatBRL(enrollmentFee)}</span>
+                    <span className="text-slate-400">
+                      {isFeeExemptByCoupon ? "Taxa de matrícula" : "Taxa de matrícula (Mercado Pago)"}
+                    </span>
+                    <span className="font-bold text-white tabular-nums shrink-0">
+                      {isFeeExemptByCoupon ? (
+                        <span className="text-emerald-400">Isenta (R$ 0,00)</span>
+                      ) : (
+                        formatBRL(effectiveEnrollmentFee)
+                      )}
+                    </span>
                   </div>
                 )}
               </div>
@@ -2113,6 +2309,11 @@ export default function InscricaoGraduacao() {
                     <>
                       <CheckCircle2 className="h-5 w-5 mr-2 shrink-0" />
                       <span>Concluir matrícula à vista</span>
+                    </>
+                  ) : isFeeExemptByCoupon ? (
+                    <>
+                      <CheckCircle2 className="h-5 w-5 mr-2 shrink-0" />
+                      <span>Concluir matrícula (taxa isenta)</span>
                     </>
                   ) : (
                     <>

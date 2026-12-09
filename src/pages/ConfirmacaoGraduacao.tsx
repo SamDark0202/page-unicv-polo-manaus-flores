@@ -86,7 +86,8 @@ export default function ConfirmacaoGraduacao() {
   const isAvista = modoParam === "avista" || remote?.formaPagamento === "avista";
   const effectiveStatus = remote?.mpStatus || statusParam || (isAvista ? "isento_avista" : "pending");
   const isFailure = !isAvista && (effectiveStatus === "rejected" || effectiveStatus === "failure" || effectiveStatus === "cancelled");
-  const isApproved = !isAvista && effectiveStatus === "approved";
+  const isExemptCoupon = !isAvista && effectiveStatus === "isento_cupom";
+  const isApproved = !isAvista && (effectiveStatus === "approved" || isExemptCoupon);
 
   const firstName =
     remote?.primeiroNome ||
@@ -212,9 +213,18 @@ export default function ConfirmacaoGraduacao() {
                   <p className="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed mb-6">
                     {isApproved ? (
                       <>
-                        O pagamento da taxa de matrícula para <strong className="text-white">{cursoNome}</strong> foi{" "}
-                        <strong className="text-emerald-300">aprovado com sucesso</strong>! Nossa equipe do{" "}
-                        <strong>Polo Manaus Flores</strong> já está processando sua documentação e em breve enviará seu acesso ao portal acadêmico pelo WhatsApp e e-mail.
+                        {isExemptCoupon ? (
+                          <>
+                            Sua inscrição para <strong className="text-white">{cursoNome}</strong> com{" "}
+                            <strong className="text-emerald-300">isenção de taxa por cupom</strong> foi confirmada com sucesso!
+                          </>
+                        ) : (
+                          <>
+                            O pagamento da taxa de matrícula para <strong className="text-white">{cursoNome}</strong> foi{" "}
+                            <strong className="text-emerald-300">aprovado com sucesso</strong>!
+                          </>
+                        )}{" "}
+                        Nossa equipe do <strong>Polo Manaus Flores</strong> já está processando sua documentação e em breve enviará seu acesso ao portal acadêmico pelo WhatsApp e e-mail.
                       </>
                     ) : (
                       <>

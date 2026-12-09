@@ -35,44 +35,124 @@ function slugForFile(text: string): string {
     .slice(0, 48);
 }
 
-async function compressImageToJpegBytes(file: File): Promise<{ bytes: Uint8Array; width: number; height: number }> {
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error(`Não foi possível ler a imagem "${file.name}".`));
-      el.src = objectUrl;
-    });
+function isPdfBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 && // %
+    bytes[1] === 0x50 && // P
+    bytes[2] === 0x44 && // D
+    bytes[3] === 0x46 && // F
+    bytes[4] === 0x2d // -
+  );
+}
 
-    const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-    const width = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
-    const height = Math.max(1, Math.round((img.naturalHeight || 600) * scale));
+function isJpegBytes(bytes: Uint8Array): boolean {
+  return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
 
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("Contexto gráfico indisponível para compactar imagem.");
+function isPngBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  );
+}
+
+function dataUrlToUint8Array(dataUrl: string): Uint8Array {
+  const base64 = dataUrl.split(",")[1] || "";
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function drawSourceToJpegBytes(
+  source: CanvasImageSource,
+  naturalWidth: number,
+  naturalHeight: number
+): Promise<{ bytes: Uint8Array; width: number; height: number }> {
+  const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(naturalWidth || 1, naturalHeight || 1));
+  const width = Math.max(1, Math.round((naturalWidth || 800) * scale));
+  const height = Math.max(1, Math.round((naturalHeight || 600) * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Contexto gráfico indisponível.");
+  }
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(source, 0, 0, width, height);
+
+  const blob = await new Promise<Blob | null>((resolve) => {
+    try {
+      canvas.toBlob((b) => resolve(b), "image/jpeg", JPEG_QUALITY);
+    } catch {
+      resolve(null);
     }
+  });
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(img, 0, 0, width, height);
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob((b) => resolve(b), "image/jpeg", JPEG_QUALITY)
-    );
-    if (!blob) {
-      throw new Error(`Falha ao compactar imagem "${file.name}".`);
-    }
-
+  if (blob && blob.size > 0) {
     const arrayBuffer = await blob.arrayBuffer();
     return { bytes: new Uint8Array(arrayBuffer), width, height };
-  } finally {
-    URL.revokeObjectURL(objectUrl);
   }
+
+  // Fallback caso toBlob não retorne (alguns browsers mobile)
+  const dataUrl = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+  return { bytes: dataUrlToUint8Array(dataUrl), width, height };
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Falha ao ler arquivo em base64."));
+      }
+    };
+    reader.onerror = () => reject(new Error("Falha ao ler arquivo do dispositivo."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function decodeImageViaCanvas(file: File): Promise<{ bytes: Uint8Array; width: number; height: number }> {
+  // Camada 1: createImageBitmap (nativo, não usa blob: URL nem sofre bloqueio de CSP img-src)
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      try {
+        return await drawSourceToJpegBytes(bitmap, bitmap.width, bitmap.height);
+      } finally {
+        if (typeof bitmap.close === "function") bitmap.close();
+      }
+    } catch {
+      // Prossegue para o fallback via Data URL
+    }
+  }
+
+  // Camada 2: FileReader -> Data URL (permitido por img-src data:)
+  const dataUrl = await readFileAsDataUrl(file);
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error(`Não foi possível decodificar a imagem "${file.name}".`));
+    el.src = dataUrl;
+  });
+
+  return drawSourceToJpegBytes(img, img.naturalWidth, img.naturalHeight);
 }
 
 export async function mergeStudentDocumentsToPdf(
@@ -164,11 +244,11 @@ export async function mergeStudentDocumentsToPdf(
   }
 
   for (const entry of documents) {
+    const rawBytes = new Uint8Array(await entry.file.arrayBuffer());
     const mime = (entry.file.type || "").toLowerCase();
-    const isPdf = mime === "application/pdf" || entry.file.name.toLowerCase().endsWith(".pdf");
+    const isPdf = isPdfBytes(rawBytes) || mime === "application/pdf" || entry.file.name.toLowerCase().endsWith(".pdf");
 
     if (isPdf) {
-      const rawBytes = new Uint8Array(await entry.file.arrayBuffer());
       const srcPdf = await PDFDocument.load(rawBytes, { ignoreEncryption: true });
       const indices = srcPdf.getPageIndices();
       const copiedPages = await mergedPdf.copyPages(srcPdf, indices);
@@ -194,9 +274,37 @@ export async function mergeStudentDocumentsToPdf(
           });
         }
       });
-    } else if (mime.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(entry.file.name)) {
-      const { bytes, width, height } = await compressImageToJpegBytes(entry.file);
-      const embedded = await mergedPdf.embedJpg(bytes);
+    } else if (
+      mime.startsWith("image/") ||
+      isJpegBytes(rawBytes) ||
+      isPngBytes(rawBytes) ||
+      /\.(jpe?g|jfif|png|webp|gif|bmp|avif)$/i.test(entry.file.name)
+    ) {
+      let embedded;
+      let width = 800;
+      let height = 600;
+
+      try {
+        const compressed = await decodeImageViaCanvas(entry.file);
+        embedded = await mergedPdf.embedJpg(compressed.bytes);
+        width = compressed.width;
+        height = compressed.height;
+      } catch {
+        // Camada 3: embed direto dos bytes originais JPEG/PNG sem depender do canvas/browser
+        if (isJpegBytes(rawBytes)) {
+          embedded = await mergedPdf.embedJpg(rawBytes);
+          width = embedded.width;
+          height = embedded.height;
+        } else if (isPngBytes(rawBytes)) {
+          embedded = await mergedPdf.embedPng(rawBytes);
+          width = embedded.width;
+          height = embedded.height;
+        } else {
+          throw new Error(
+            `Não foi possível processar a imagem "${entry.file.name}". Tente enviar em JPG, PNG ou PDF.`
+          );
+        }
+      }
 
       const pageW = 595.28;
       const pageH = 841.89;
@@ -229,7 +337,7 @@ export async function mergeStudentDocumentsToPdf(
 
       page.drawImage(embedded, { x, y, width: drawW, height: drawH });
     } else {
-      throw new Error(`Formato não suportado no arquivo "${entry.file.name}". Use PDF, JPG, PNG ou WEBP.`);
+      throw new Error(`Formato não suportado no arquivo "${entry.file.name}". Use PDF ou imagem (JPG, PNG, WEBP).`);
     }
   }
 

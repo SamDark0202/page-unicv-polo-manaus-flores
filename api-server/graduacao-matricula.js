@@ -288,14 +288,18 @@ function buildRow(label, value) {
 
 function buildTeamEmailHtml(data) {
   const isAvista = data.formaPagamento === "avista";
-  const badgeBg = isAvista ? "#dbeafe" : "#fef3c7";
-  const badgeColor = isAvista ? "#1d4ed8" : "#92400e";
+  const badgeBg = isAvista ? "#dbeafe" : data.isentoPorCupom ? "#d1fae5" : "#fef3c7";
+  const badgeColor = isAvista ? "#1d4ed8" : data.isentoPorCupom ? "#065f46" : "#92400e";
   const badgeText = isAvista
     ? "PAGAMENTO À VISTA (+5% OFF) — GERAR MATRÍCULA E ENVIAR LINK"
+    : data.isentoPorCupom
+    ? `TAXA ISENTA VIA CUPOM (${data.cupomCodigo}) — EFETIVAR MATRÍCULA NO BOLETO`
     : `BOLETO PARCELADO — AGUARDANDO TAXA DE MATRÍCULA (${formatBRL(data.taxaMatricula)})`;
 
   const actionInstruction = isAvista
-    ? `O aluno optou pelo pagamento À VISTA (${formatBRL(data.valorTotal)} com prazo até ${formatDatePtBr(data.prazoPagamentoAvista)}). Gerar a matrícula internamente e enviar o link de pagamento à vista pelo WhatsApp oficial e e-mail do aluno.`
+    ? `O aluno optou pelo pagamento À VISTA (${formatBRL(data.valorTotal)} com prazo até ${formatDatePtBr(data.prazoPagamentoAvista)})${data.cupomCodigo ? ` com cupom ${data.cupomCodigo}` : ""}. Gerar a matrícula internamente e enviar o link de pagamento à vista pelo WhatsApp oficial e e-mail do aluno.`
+    : data.isentoPorCupom
+    ? `O aluno escolheu Boleto em ${data.parcelas}x de ${formatBRL(data.valorParcela)} (1ª mensalidade em ${formatDatePtBr(data.dataPrimeiraMensalidade)}, vencimento dia ${data.diaVencimentoMensalidades}) com ISENÇÃO TOTAL da taxa de matrícula pelo cupom ${data.cupomCodigo}. Cadastrar o aluno no sistema oficial e enviar o acesso ao portal.`
     : `O aluno escolheu Boleto em ${data.parcelas}x de ${formatBRL(data.valorParcela)} (1ª mensalidade em ${formatDatePtBr(data.dataPrimeiraMensalidade)}, vencimento dia ${data.diaVencimentoMensalidades}) e foi direcionado ao Mercado Pago Checkout Pro para pagar a taxa de ${formatBRL(data.taxaMatricula)}.`;
 
   const waMsg = isAvista
@@ -367,11 +371,30 @@ function buildTeamEmailHtml(data) {
                 ${buildRow("Valor da Parcela", formatBRL(data.valorParcela))}
                 ${buildRow("Valor Total", formatBRL(data.valorTotal))}
                 ${
+                  data.cupomCodigo
+                    ? buildRow(
+                        "Cupom Aplicado",
+                        `${data.cupomCodigo}${
+                          data.cupomDescontoTaxa > 0
+                            ? ` (-${formatBRL(data.cupomDescontoTaxa)} na taxa)`
+                            : data.cupomDescontoCurso > 0
+                            ? ` (-${formatBRL(data.cupomDescontoCurso)} no curso)`
+                            : ""
+                        }`
+                      )
+                    : ""
+                }
+                ${
                   isAvista
                     ? buildRow("Prazo de Pagamento À Vista (7 dias)", `Até ${formatDatePtBr(data.prazoPagamentoAvista)}`)
                     : buildRow("1ª Mensalidade", formatDatePtBr(data.dataPrimeiraMensalidade)) +
                       buildRow("Dia Preferencial de Vencimento", `Todo dia ${data.diaVencimentoMensalidades}`) +
-                      buildRow("Taxa de Matrícula (Mercado Pago)", `${formatBRL(data.taxaMatricula)} (Aguardando pagamento)`)
+                      buildRow(
+                        "Taxa de Matrícula",
+                        data.isentoPorCupom
+                          ? `Isenta via cupom ${data.cupomCodigo}`
+                          : `${formatBRL(data.taxaMatricula)} (Aguardando pagamento)`
+                      )
                 }
               </table>
             </td>
@@ -523,6 +546,122 @@ function buildStudentEmailHtml(data) {
 </html>`;
 }
 
+function calculateCouponDiscountAmount(baseAmount, tipoDesconto, valorDesconto) {
+  const base = Number(baseAmount || 0);
+  const val = Number(valorDesconto || 0);
+  if (!Number.isFinite(base) || base <= 0 || !Number.isFinite(val) || val <= 0) return 0;
+  if (tipoDesconto === "percentual") {
+    return roundCurrency(Math.min(base, base * (Math.min(100, val) / 100)));
+  }
+  return roundCurrency(Math.min(base, val));
+}
+
+async function evaluateCouponForCourse({
+  supabaseAdmin,
+  rawCode,
+  course,
+  formaPagamento,
+  parcelasSolicitadas,
+}) {
+  const normalizedCode = sanitizeString(rawCode || "", 40).toUpperCase().replace(/\s+/g, "");
+  if (!normalizedCode) {
+    return { valid: false, error: "Informe um código de cupom." };
+  }
+
+  const { data: coupon, error: couponError } = await supabaseAdmin
+    .from("graduacao_cupons")
+    .select("id, codigo, descricao, tipo_desconto, valor_desconto, aplicar_em, uso_maximo, usos_atuais, valido_de, valido_ate, ativo")
+    .eq("codigo", normalizedCode)
+    .maybeSingle();
+
+  if (couponError || !coupon) {
+    return { valid: false, error: "Cupom não encontrado ou inválido." };
+  }
+
+  if (!coupon.ativo) {
+    return { valid: false, error: "Este cupom não está ativo no momento." };
+  }
+
+  const nowMs = Date.now();
+  if (coupon.valido_de && new Date(coupon.valido_de).getTime() > nowMs) {
+    return { valid: false, error: "Este cupom ainda não entrou em vigência." };
+  }
+  if (coupon.valido_ate && new Date(coupon.valido_ate).getTime() < nowMs) {
+    return { valid: false, error: "Este cupom está expirado." };
+  }
+  if (coupon.uso_maximo !== null && coupon.uso_maximo !== undefined && Number(coupon.usos_atuais || 0) >= Number(coupon.uso_maximo)) {
+    return { valid: false, error: "Este cupom atingiu o limite máximo de utilizações." };
+  }
+
+  if (coupon.aplicar_em === "taxa_matricula" && formaPagamento !== "boleto_parcelado") {
+    return { valid: false, error: "Este cupom se aplica apenas à taxa de matrícula (Parcelado no Boleto)." };
+  }
+  if (coupon.aplicar_em === "curso_boleto" && formaPagamento !== "boleto_parcelado") {
+    return { valid: false, error: "Este cupom é válido apenas para o pagamento Parcelado no Boleto." };
+  }
+  if (coupon.aplicar_em === "curso_avista" && formaPagamento !== "avista") {
+    return { valid: false, error: "Este cupom é válido apenas para o pagamento À Vista." };
+  }
+
+  const maxParcelas = Number(course.parcelas_boleto || 36);
+  const mensalidadeOficial = Number(course.valor_mensalidade_boleto || 0);
+  const boletoTotalOficial = roundCurrency(mensalidadeOficial * maxParcelas);
+  const valorAvistaOficial =
+    course.valor_avista && Number(course.valor_avista) > 0
+      ? roundCurrency(Number(course.valor_avista))
+      : roundCurrency(boletoTotalOficial * 0.95);
+  const taxaMatriculaBase =
+    course.taxa_matricula !== null && course.taxa_matricula !== undefined
+      ? roundCurrency(Number(course.taxa_matricula))
+      : 99.0;
+
+  const clampedParcelas = Math.min(
+    maxParcelas,
+    Math.max(1, Number.isFinite(Number(parcelasSolicitadas)) && Number(parcelasSolicitadas) > 0 ? Math.round(Number(parcelasSolicitadas)) : maxParcelas)
+  );
+
+  let descontoTaxa = 0;
+  let descontoCurso = 0;
+  let taxaFinal = formaPagamento === "avista" ? 0 : taxaMatriculaBase;
+  let valorTotalFinal = formaPagamento === "avista" ? valorAvistaOficial : boletoTotalOficial;
+  let valorParcelaFinal =
+    formaPagamento === "avista"
+      ? valorAvistaOficial
+      : clampedParcelas === maxParcelas
+      ? roundCurrency(mensalidadeOficial)
+      : roundCurrency(boletoTotalOficial / clampedParcelas);
+
+  if (coupon.aplicar_em === "taxa_matricula") {
+    descontoTaxa = calculateCouponDiscountAmount(taxaMatriculaBase, coupon.tipo_desconto, coupon.valor_desconto);
+    taxaFinal = roundCurrency(Math.max(0, taxaMatriculaBase - descontoTaxa));
+  } else if (coupon.aplicar_em === "curso_avista") {
+    descontoCurso = calculateCouponDiscountAmount(valorAvistaOficial, coupon.tipo_desconto, coupon.valor_desconto);
+    valorTotalFinal = roundCurrency(Math.max(0, valorAvistaOficial - descontoCurso));
+    valorParcelaFinal = valorTotalFinal;
+  } else if (coupon.aplicar_em === "curso_boleto") {
+    descontoCurso = calculateCouponDiscountAmount(boletoTotalOficial, coupon.tipo_desconto, coupon.valor_desconto);
+    valorTotalFinal = roundCurrency(Math.max(0, boletoTotalOficial - descontoCurso));
+    valorParcelaFinal = roundCurrency(valorTotalFinal / clampedParcelas);
+  }
+
+  return {
+    valid: true,
+    coupon,
+    codigo: coupon.codigo,
+    descricao: coupon.descricao || null,
+    tipoDesconto: coupon.tipo_desconto,
+    valorDesconto: Number(coupon.valor_desconto),
+    aplicarEm: coupon.aplicar_em,
+    descontoTaxa,
+    taxaFinal,
+    descontoCurso,
+    parcelas: formaPagamento === "avista" ? 1 : clampedParcelas,
+    valorParcelaFinal,
+    valorTotalFinal,
+    isentoTaxa: formaPagamento === "boleto_parcelado" && taxaFinal === 0,
+  };
+}
+
 export default async function handler(request, response) {
   response.setHeader("Cache-Control", "no-store");
 
@@ -546,6 +685,62 @@ export default async function handler(request, response) {
 
     const cepParam = onlyDigits(url.searchParams.get("cep") || request.query?.cep || "");
     const refParam = sanitizeString(url.searchParams.get("ref") || request.query?.ref || "", 60);
+    const cupomParam = sanitizeString(url.searchParams.get("cupom") || request.query?.cupom || "", 40);
+
+    if (cupomParam) {
+      const supabaseAdmin = getSupabaseAdmin();
+      if (!supabaseAdmin) {
+        return response.status(500).json({ error: "Supabase não configurado." });
+      }
+      const courseIdParam = sanitizeString(url.searchParams.get("courseId") || request.query?.courseId || "", 80);
+      const formaPagamentoParam =
+        String(url.searchParams.get("formaPagamento") || request.query?.formaPagamento || "boleto_parcelado") === "avista"
+          ? "avista"
+          : "boleto_parcelado";
+      const parcelasParam = Number(url.searchParams.get("parcelas") || request.query?.parcelas || 0);
+
+      if (!courseIdParam) {
+        return response.status(400).json({ valid: false, error: "Selecione um curso antes de aplicar o cupom." });
+      }
+
+      const { data: courseRow, error: courseErr } = await supabaseAdmin
+        .from("courses")
+        .select("id, nome_curso, valor_mensalidade_boleto, parcelas_boleto, valor_avista, taxa_matricula, ativo")
+        .eq("id", courseIdParam)
+        .maybeSingle();
+
+      if (courseErr || !courseRow || !courseRow.ativo) {
+        return response.status(404).json({ valid: false, error: "Curso não encontrado." });
+      }
+
+      const evaluation = await evaluateCouponForCourse({
+        supabaseAdmin,
+        rawCode: cupomParam,
+        course: courseRow,
+        formaPagamento: formaPagamentoParam,
+        parcelasSolicitadas: parcelasParam,
+      });
+
+      if (!evaluation.valid) {
+        return response.status(400).json({ valid: false, error: evaluation.error });
+      }
+
+      return response.status(200).json({
+        valid: true,
+        codigo: evaluation.codigo,
+        descricao: evaluation.descricao,
+        tipoDesconto: evaluation.tipoDesconto,
+        valorDesconto: evaluation.valorDesconto,
+        aplicarEm: evaluation.aplicarEm,
+        descontoTaxa: evaluation.descontoTaxa,
+        taxaFinal: evaluation.taxaFinal,
+        descontoCurso: evaluation.descontoCurso,
+        parcelas: evaluation.parcelas,
+        valorParcelaFinal: evaluation.valorParcelaFinal,
+        valorTotalFinal: evaluation.valorTotalFinal,
+        isentoTaxa: evaluation.isentoTaxa,
+      });
+    }
 
     if (cepParam) {
       if (cepParam.length !== 8) {
@@ -795,7 +990,7 @@ export default async function handler(request, response) {
       });
     }
 
-    // Recálculo oficial dos valores no servidor
+    // Recálculo oficial dos valores no servidor (+ validação opcional de cupom)
     const maxParcelas = Number(course.parcelas_boleto || 36);
     const mensalidadeOficial = Number(course.valor_mensalidade_boleto || 0);
     const boletoTotalOficial = roundCurrency(mensalidadeOficial * maxParcelas);
@@ -811,6 +1006,11 @@ export default async function handler(request, response) {
     let parcelasFinal = 1;
     let valorParcelaFinal = valorAvistaOficial;
     let valorTotalFinal = valorAvistaOficial;
+    let taxaMatriculaFinal = formaPagamento === "avista" ? 0 : taxaMatriculaOficial;
+    let cupomId = null;
+    let cupomCodigo = null;
+    let cupomDescontoTaxa = 0;
+    let cupomDescontoCurso = 0;
 
     if (formaPagamento === "boleto_parcelado") {
       const clampedParcelas = Math.min(
@@ -824,6 +1024,42 @@ export default async function handler(request, response) {
           ? roundCurrency(mensalidadeOficial)
           : roundCurrency(boletoTotalOficial / clampedParcelas);
     }
+
+    const rawCupomCodigo = sanitizeString(body.cupomCodigo || "", 40).toUpperCase().replace(/\s+/g, "");
+    if (rawCupomCodigo) {
+      const couponEval = await evaluateCouponForCourse({
+        supabaseAdmin,
+        rawCode: rawCupomCodigo,
+        course,
+        formaPagamento,
+        parcelasSolicitadas: parcelasFinal,
+      });
+
+      if (!couponEval.valid) {
+        return response.status(400).json({ error: couponEval.error || "Cupom inválido." });
+      }
+
+      const { data: reserved, error: reserveError } = await supabaseAdmin.rpc(
+        "increment_graduacao_cupom_usage",
+        { p_cupom_id: couponEval.coupon.id }
+      );
+
+      if (reserveError || !reserved) {
+        return response.status(400).json({
+          error: "Este cupom atingiu o limite máximo de usos ou não está mais válido.",
+        });
+      }
+
+      cupomId = couponEval.coupon.id;
+      cupomCodigo = couponEval.codigo;
+      cupomDescontoTaxa = couponEval.descontoTaxa;
+      cupomDescontoCurso = couponEval.descontoCurso;
+      taxaMatriculaFinal = couponEval.taxaFinal;
+      valorTotalFinal = couponEval.valorTotalFinal;
+      valorParcelaFinal = couponEval.valorParcelaFinal;
+    }
+
+    const isentoPorCupom = formaPagamento === "boleto_parcelado" && taxaMatriculaFinal === 0;
 
     const protocolo = generateProtocolo();
     const [year, month] = todayIso.split("-");
@@ -906,8 +1142,13 @@ export default async function handler(request, response) {
         lgpd_aceito: true,
         lgpd_aceito_em: nowIso,
         lgpd_termo_versao: "v1.0-2026",
-        taxa_matricula_valor: formaPagamento === "avista" ? 0 : taxaMatriculaOficial,
-        mp_status: formaPagamento === "avista" ? "isento_avista" : "aguardando_pagamento",
+        taxa_matricula_valor: formaPagamento === "avista" ? 0 : taxaMatriculaFinal,
+        cupom_id: cupomId,
+        cupom_codigo: cupomCodigo,
+        cupom_desconto_taxa: cupomDescontoTaxa,
+        cupom_desconto_curso: cupomDescontoCurso,
+        mp_status: formaPagamento === "avista" ? "isento_avista" : isentoPorCupom ? "isento_cupom" : "aguardando_pagamento",
+        mp_paid_at: isentoPorCupom ? nowIso : null,
         ip_hash: ipHash,
         user_agent: sanitizeString(request.headers?.["user-agent"] || "", 200),
       })
@@ -919,12 +1160,12 @@ export default async function handler(request, response) {
       return response.status(500).json({ error: "Não foi possível registrar sua matrícula no banco de dados." });
     }
 
-    // Camada 8: Criar Preferência no Mercado Pago Checkout Pro (SOMENTE para boleto_parcelado!)
+    // Camada 8: Criar Preferência no Mercado Pago Checkout Pro (SOMENTE para boleto_parcelado com taxa > 0!)
     let checkoutUrl = null;
     let mpPreferenceId = null;
     let pendingCheckoutConfig = false;
 
-    if (formaPagamento === "boleto_parcelado") {
+    if (formaPagamento === "boleto_parcelado" && !isentoPorCupom) {
       const mpToken = String(process.env.MERCADO_PAGO_ACCESS_TOKEN || "").trim();
       const publicSiteUrl = String(process.env.PUBLIC_SITE_URL || DEFAULT_PUBLIC_SITE_URL).replace(/\/+$/, "");
       const publicApiUrl = String(process.env.PUBLIC_API_URL || DEFAULT_PUBLIC_API_URL).replace(/\/+$/, "");
@@ -939,7 +1180,7 @@ export default async function handler(request, response) {
         return `${returnSite.origin}/graduacao/matricula/confirmacao?modo=boleto&status=${status}&ref=${encodeURIComponent(protocolo)}`;
       };
 
-      if (mpToken && taxaMatriculaOficial > 0) {
+      if (mpToken && taxaMatriculaFinal > 0) {
         const nameParts = nome.trim().split(/\s+/);
         const payerFirstName = nameParts[0] || nome;
         const payerSurname = nameParts.slice(1).join(" ") || payerFirstName;
@@ -972,9 +1213,13 @@ export default async function handler(request, response) {
               category_id: "learnings",
               quantity: 1,
               currency_id: "BRL",
-              unit_price: taxaMatriculaOficial,
+              unit_price: taxaMatriculaFinal,
             },
           ],
+          payment_methods: {
+            excluded_payment_types: [{ id: "ticket" }],
+            installments: 1,
+          },
           payer: {
             name: payerFirstName,
             surname: payerSurname,
@@ -1035,12 +1280,12 @@ export default async function handler(request, response) {
     // Camada 9: Envio seguro ao Webhook do Make.com
     // Regra de negócio:
     // - À Vista: dispara imediatamente para o Make (Rota 1: evento = "ficha_avista_recebida")
-    // - Boleto Parcelado: NÃO dispara agora; o disparo acontece exclusivamente na Rota 2 ("taxa_matricula_paga")
-    //   via /api/mercadopago-webhook após confirmação do pagamento da taxa de matrícula no Mercado Pago.
+    // - Boleto Parcelado com taxa isenta por cupom (100%): dispara imediatamente Rota 2 ("taxa_matricula_paga")
+    // - Boleto Parcelado com taxa > 0: NÃO dispara agora; o disparo acontece na Rota 2 via /api/mercadopago-webhook após aprovação.
     const makeWebhookUrl = String(process.env.MAKE_GRADUACAO_MATRICULA_WEBHOOK_URL || "").trim();
     const makeAuthToken = String(process.env.MAKE_WEBHOOK_AUTH_TOKEN || "").trim();
 
-    if (formaPagamento === "avista" && makeWebhookUrl) {
+    if ((formaPagamento === "avista" || isentoPorCupom) && makeWebhookUrl) {
       const modalidadeLabels = {
         bacharelado: "Bacharelado",
         licenciatura: "Licenciatura",
@@ -1048,7 +1293,10 @@ export default async function handler(request, response) {
       };
       const modalidadeLabel = modalidadeLabels[course.modalidade] || course.modalidade;
       const modalidadeEntregaLabel = isSemipresencial ? "Semipresencial" : "EAD";
-      const formaPagamentoDescricao = `À Vista com +5% OFF (${formatBRL(valorTotalFinal)} — prazo de 7 dias até ${formatDatePtBr(prazoPagamentoAvista)})`;
+      const formaPagamentoDescricao =
+        formaPagamento === "avista"
+          ? `À Vista com +5% OFF (${formatBRL(valorTotalFinal)} — prazo de 7 dias até ${formatDatePtBr(prazoPagamentoAvista)})`
+          : `Boleto em ${parcelasFinal}x de ${formatBRL(valorParcelaFinal)} (taxa isenta via cupom ${cupomCodigo})`;
 
       const dataEnvioBr = formatNowManaus();
       const primeiroNome = nome.split(" ")[0] || nome;
@@ -1065,8 +1313,12 @@ export default async function handler(request, response) {
         valorParcela: valorParcelaFinal,
         valorTotal: valorTotalFinal,
         taxaMatricula: 0,
-        dataPrimeiraMensalidade: null,
-        diaVencimentoMensalidades: null,
+        isentoPorCupom,
+        cupomCodigo,
+        cupomDescontoTaxa,
+        cupomDescontoCurso,
+        dataPrimeiraMensalidade: formaPagamento === "boleto_parcelado" ? dataPrimeiraMensalidade : null,
+        diaVencimentoMensalidades: formaPagamento === "boleto_parcelado" ? diaVencimentoMensalidades : null,
         prazoPagamentoAvista,
         nome,
         primeiroNome,
@@ -1103,13 +1355,17 @@ export default async function handler(request, response) {
 
       const emailHtmlEquipe = buildTeamEmailHtml(templateData);
       const emailHtmlAluno = buildStudentEmailHtml(templateData);
-      const assuntoEquipe = `[À VISTA] Nova Matrícula Graduação — ${nome} (${course.nome_curso}) | ${protocolo}`;
-      const assuntoAluno = `Recebemos sua matrícula! — ${course.nome_curso} | Unicive Polo Manaus Flores`;
+      const assuntoEquipe = isentoPorCupom
+        ? `[CUPOM ${cupomCodigo} - TAXA ISENTA] Nova Matrícula Graduação — ${nome} (${course.nome_curso}) | ${protocolo}`
+        : `[À VISTA] Nova Matrícula Graduação — ${nome} (${course.nome_curso}) | ${protocolo}`;
+      const assuntoAluno = isentoPorCupom
+        ? `Matrícula confirmada (Cupom ${cupomCodigo})! — ${course.nome_curso} | Unicive Polo Manaus Flores`
+        : `Recebemos sua matrícula! — ${course.nome_curso} | Unicive Polo Manaus Flores`;
 
       const includeBase64 = pdfBytes.byteLength <= MAX_WEBHOOK_BASE64_BYTES;
       const webhookPayload = {
         origem: "Matricula_Graduacao",
-        evento: "ficha_avista_recebida",
+        evento: isentoPorCupom ? "taxa_matricula_paga" : "ficha_avista_recebida",
         webhook_token: makeAuthToken || null,
         protocolo,
         matricula_id: inserted.id,
@@ -1128,11 +1384,16 @@ export default async function handler(request, response) {
         parcelas: parcelasFinal,
         valor_parcela: formatBRL(valorParcelaFinal),
         valor_total: formatBRL(valorTotalFinal),
-        taxa_matricula: "Isenta (À Vista)",
-        data_primeira_mensalidade: null,
-        dia_vencimento_mensalidades: null,
+        taxa_matricula: isentoPorCupom ? `Isenta (Cupom ${cupomCodigo})` : "Isenta (À Vista)",
+        taxa_matricula_paga: isentoPorCupom ? `R$ 0,00 (Cupom ${cupomCodigo})` : null,
+        cupom_codigo: cupomCodigo,
+        cupom_desconto_taxa: cupomDescontoTaxa > 0 ? formatBRL(cupomDescontoTaxa) : null,
+        cupom_desconto_curso: cupomDescontoCurso > 0 ? formatBRL(cupomDescontoCurso) : null,
+        data_primeira_mensalidade: formaPagamento === "boleto_parcelado" ? formatDatePtBr(dataPrimeiraMensalidade) : null,
+        dia_vencimento_mensalidades: formaPagamento === "boleto_parcelado" ? diaVencimentoMensalidades : null,
         prazo_pagamento_avista: prazoPagamentoAvista ? formatDatePtBr(prazoPagamentoAvista) : null,
-        mp_status: "isento_avista",
+        mp_status: isentoPorCupom ? "isento_cupom" : "isento_avista",
+        mp_payment_id: isentoPorCupom ? `CUPOM-${cupomCodigo}` : null,
         mp_preference_id: null,
         assunto_equipe: assuntoEquipe,
         email_html_equipe: emailHtmlEquipe,
@@ -1193,7 +1454,11 @@ export default async function handler(request, response) {
       if (makeRes.ok) {
         await supabaseAdmin
           .from("graduacao_matriculas")
-          .update({ make_notified_at: new Date().toISOString() })
+          .update(
+            isentoPorCupom
+              ? { make_payment_notified_at: new Date().toISOString() }
+              : { make_notified_at: new Date().toISOString() }
+          )
           .eq("id", inserted.id);
       } else {
         const errBody = await makeRes.text().catch(() => "");
@@ -1205,7 +1470,9 @@ export default async function handler(request, response) {
       success: true,
       protocolo,
       formaPagamento,
-      taxaMatricula: formaPagamento === "avista" ? 0 : taxaMatriculaOficial,
+      taxaMatricula: formaPagamento === "avista" ? 0 : taxaMatriculaFinal,
+      isentoCupom: isentoPorCupom,
+      cupomCodigo,
       checkoutUrl,
       pendingCheckoutConfig,
     });
