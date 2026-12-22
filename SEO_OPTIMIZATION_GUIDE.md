@@ -148,7 +148,7 @@ Adicionar dados estruturados para melhorar rich snippets no Google:
   "logo": "https://www.unicvpoloam.com.br/logo.png",
   "contactPoint": {
     "@type": "ContactPoint",
-    "telephone": "+55-92-2020-1260",
+    "telephone": "+55-92-3995-0326",
     "contactType": "Admissions"
   },
   "address": {

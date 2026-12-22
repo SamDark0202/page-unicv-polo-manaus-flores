@@ -85,7 +85,7 @@ export default function ParceriasEscolas() {
           ctaButtons={[
               {
                   label: "Tirar dúvidas no WhatsApp",
-                  href: "https://wa.me/559220201260?text=Ol%C3%A1%2C%20quero%20mais%20informa%C3%A7%C3%B5es%20sobre%20a%20parceria%20educacional%20para%20escolas.",
+                  href: "https://wa.me/559239950326?text=Ol%C3%A1%2C%20quero%20mais%20informa%C3%A7%C3%B5es%20sobre%20a%20parceria%20educacional%20para%20escolas.",
                   variant: "whatsapp",
                   external: true,
                   trackSource: "partnership_escola_whatsapp",

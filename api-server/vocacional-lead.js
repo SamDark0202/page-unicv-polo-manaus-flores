@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 
 // ─── Configurações de e-mail de resultado ─────────────────────────────────────
 const RESULT_WEBHOOK_URL = "https://hook.us2.make.com/aujmadqbmtpngf3gmwmoz2rjny55li4y";
-const WA_PHONE = "559220201260";
+const WA_PHONE = "559239950326";
 
 const PROFILES = {
   Tech:      { name: "Especialista Digital",    emoji: "🚀", description: "Voce tem raciocinio logico apurado e paixao por resolver problemas com tecnologia. E exatamente o profissional que o mercado esta desesperado para contratar.", traits: ["Analitico", "Inovador", "Sistematico", "Curioso"],      salary: "R$ 4.000 - R$ 18.000", growth: "+47% de vagas ate 2027" },

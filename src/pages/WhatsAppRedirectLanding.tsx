@@ -9,7 +9,7 @@ type WhatsAppRedirectLandingProps = {
 
 const REDIRECT_DELAY_MS = 2200;
 const REDIRECT_SECONDS = Math.ceil(REDIRECT_DELAY_MS / 1000);
-const WHATSAPP_URL = "https://wa.me/559220201260";
+const WHATSAPP_URL = "https://wa.me/559239950326";
 
 export default function WhatsAppRedirectLanding({
   campaignKey,

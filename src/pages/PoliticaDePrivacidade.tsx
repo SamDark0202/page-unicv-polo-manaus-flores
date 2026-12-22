@@ -35,7 +35,7 @@ const PoliticaDePrivacidade = () => {
                 CEP 69058-300.
               </p>
               <p>E-mail: polo.manaus.flores@unicv.edu.br.</p>
-              <p>Telefone/WhatsApp: (92) 2020-1260.</p>
+              <p>Telefone/WhatsApp: (92) 3995-0326.</p>
               <p>Encarregado (LGPD): atendimento via e-mail acima.</p>
             </section>
 

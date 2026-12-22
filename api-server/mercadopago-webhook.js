@@ -293,7 +293,7 @@ function buildPaymentConfirmedStudentEmailHtml(row, paymentId, amountPaid) {
   const poloWaMsg = encodeURIComponent(
     `Olá! Meu nome é ${row.nome} e acabei de receber a confirmação do pagamento da taxa de matrícula do curso ${row.curso_nome} (Protocolo ${row.protocolo}). Gostaria de acompanhar a liberação do meu acesso!`
   );
-  const poloWaUrl = `https://wa.me/559220201260?text=${poloWaMsg}`;
+  const poloWaUrl = `https://wa.me/559239950326?text=${poloWaMsg}`;
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -345,7 +345,7 @@ function buildPaymentConfirmedStudentEmailHtml(row, paymentId, amountPaid) {
           <tr>
             <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 24px;text-align:center;">
               <p style="margin:0;font-size:12px;color:#64748b;">
-                <strong>Unicive Polo Manaus Flores</strong> &bull; WhatsApp Oficial: (92) 2020-1260
+                <strong>Unicive Polo Manaus Flores</strong> &bull; WhatsApp Oficial: (92) 3995-0326
               </p>
             </td>
           </tr>

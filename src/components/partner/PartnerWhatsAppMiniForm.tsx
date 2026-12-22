@@ -98,7 +98,7 @@ export default function PartnerWhatsAppMiniForm({ partnerSlug }: PartnerWhatsApp
 
       const cleanPhone = values.telefone.replace(/\D/g, "");
       const message = `Olá! Meu nome é ${values.nome}. Vim por um link de parceiro (${resolvedPartnerSlug}) e quero atendimento sobre os cursos.${values.email ? ` Meu e-mail é ${values.email}.` : ""}`;
-      const whatsappUrl = `https://wa.me/559220201260?text=${encodeURIComponent(message)}`;
+      const whatsappUrl = `https://wa.me/559239950326?text=${encodeURIComponent(message)}`;
 
       trackFormSubmit("partner_whatsapp_mini_form", {
         partner_slug: resolvedPartnerSlug,

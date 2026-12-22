@@ -8,7 +8,7 @@ import { ArrowLeft, CircleCheckBig, MessageCircleMore } from "lucide-react";
 import { Helmet } from "react-helmet";
 import { Link, useSearchParams } from "react-router-dom";
 
-const WHATSAPP_URL = "https://wa.me/559220201260";
+const WHATSAPP_URL = "https://wa.me/559239950326";
 
 export default function ParceriasSucesso() {
   const [searchParams] = useSearchParams();

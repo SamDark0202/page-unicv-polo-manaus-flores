@@ -286,7 +286,7 @@ const Tecnologo = () => {
                       variant="outline"
                       onClick={() => {
                         const message = `Olá! Tenho interesse no curso de ${curso.nome} (Tecnólogo) e gostaria de saber mais sobre a oferta especial de 30% de desconto!`;
-                        const whatsappUrl = `https://wa.me/559220201260?text=${encodeURIComponent(message)}`;
+                        const whatsappUrl = `https://wa.me/559239950326?text=${encodeURIComponent(message)}`;
                         window.open(whatsappUrl, '_blank');
                       }}
                       className="text-xs"

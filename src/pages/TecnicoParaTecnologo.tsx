@@ -24,7 +24,7 @@ interface TechnicalCourse {
 
 const DEFAULT_API_URL = "/api/cursos?tipo=tecnicos";
 const API_URL = import.meta.env.VITE_TECNICO_TECNOLOGO_API_URL || DEFAULT_API_URL;
-const WHATSAPP_PHONE = "559220201260";
+const WHATSAPP_PHONE = "559239950326";
 const REQUEST_TIMEOUT_MS = 20000;
 const MAX_FETCH_RETRIES = 5;
 const RETRY_BASE_DELAY_MS = 1200;
@@ -468,7 +468,7 @@ const TecnicoParaTecnologo = () => {
                         Não encontramos opções compatíveis para esse curso técnico no momento.
                         <Button variant="whatsapp" className="mt-4 w-full font-bold" asChild>
                           <a
-                            href={`https://wa.me/559220201260?text=${encodeURIComponent(
+                            href={`https://wa.me/559239950326?text=${encodeURIComponent(
                               `Olá! Tenho ${selectedTechnicalCourse.name} e não encontrei compatível. Podem me ajudar?`
                             )}`}
                             target="_blank"

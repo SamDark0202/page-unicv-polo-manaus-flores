@@ -473,7 +473,7 @@ function buildStudentEmailHtml(data) {
   const poloWaMsg = encodeURIComponent(
     `Olá! Meu nome é ${data.nome} e enviei minha matrícula para ${data.cursoNome} (Protocolo ${data.protocolo}). Gostaria de falar com a equipe do polo!`
   );
-  const poloWaUrl = `https://wa.me/559220201260?text=${poloWaMsg}`;
+  const poloWaUrl = `https://wa.me/559239950326?text=${poloWaMsg}`;
 
   const mainHighlight = isAvista
     ? `Estamos gerando a sua matrícula para <strong>${escapeHtml(data.cursoNome)}</strong> e em breve o <strong>link de pagamento à vista (${escapeHtml(formatBRL(data.valorTotal))})</strong> será enviado pelo nosso WhatsApp oficial e por este e-mail. O prazo de pagamento é de 7 dias (até ${escapeHtml(formatDatePtBr(data.prazoPagamentoAvista))}).`
@@ -534,7 +534,7 @@ function buildStudentEmailHtml(data) {
           <tr>
             <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 24px;text-align:center;">
               <p style="margin:0;font-size:12px;color:#64748b;">
-                <strong>Unicive Polo Manaus Flores</strong> &bull; WhatsApp Oficial: (92) 2020-1260
+                <strong>Unicive Polo Manaus Flores</strong> &bull; WhatsApp Oficial: (92) 3995-0326
               </p>
             </td>
           </tr>

@@ -245,7 +245,7 @@ function buildStudentConfirmationEmailHtml(data) {
   const poloWhatsappMsg = encodeURIComponent(
     `Olá! Meu nome é ${data.nome} e acabei de realizar minha inscrição no site para o curso ${data.curso} (${data.formaPagamentoDescricao}). Gostaria de agilizar o link de pagamento para iniciar minha certificação técnica!`
   );
-  const poloWhatsappUrl = `https://wa.me/559220201260?text=${poloWhatsappMsg}`;
+  const poloWhatsappUrl = `https://wa.me/559239950326?text=${poloWhatsappMsg}`;
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -347,7 +347,7 @@ function buildStudentConfirmationEmailHtml(data) {
           <tr>
             <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 24px;text-align:center;">
               <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">
-                <strong>Unicive Polo Manaus Flores</strong> &bull; WhatsApp: (92) 2020-1260<br />
+                <strong>Unicive Polo Manaus Flores</strong> &bull; WhatsApp: (92) 3995-0326<br />
                 Este é um e-mail automático de confirmação da sua solicitação de inscrição.
               </p>
             </td>

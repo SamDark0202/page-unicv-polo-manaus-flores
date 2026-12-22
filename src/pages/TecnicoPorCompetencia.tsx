@@ -52,7 +52,7 @@ import {
 } from "@/components/ui/process-timeline";
 import { trackWhatsAppClick, trackFormSubmit } from "@/lib/tracker";
 
-const WHATSAPP_PHONE = "559220201260";
+const WHATSAPP_PHONE = "559239950326";
 
 // --- DADOS E PREÇOS DOS CURSOS ---
 interface CourseCategory {

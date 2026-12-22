@@ -71,7 +71,7 @@ const Index = () => {
                       </div>
                       <div>
                         <h4 className="font-semibold mb-1">Telefone/WhatsApp</h4>
-                        <p className="text-muted-foreground">(92) 2020-1260</p>
+                        <p className="text-muted-foreground">(92) 3995-0326</p>
                       </div>
                     </div>
                     

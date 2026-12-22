@@ -397,7 +397,7 @@ function UserBubble({ text }: { text: string }) {
 }
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
-const WA_PHONE = "559220201260";
+const WA_PHONE = "559239950326";
 const WA_BASE = `https://wa.me/${WA_PHONE}`;
 // Proxy backend → evita bloqueio de CORS ao chamar Make.com direto do browser
 // Usa PUT no mesmo endpoint vocacional-lead para não exceder limite de 12 funções do Vercel Hobby

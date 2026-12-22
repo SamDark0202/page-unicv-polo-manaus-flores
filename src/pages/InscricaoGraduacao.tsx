@@ -2362,7 +2362,7 @@ export default function InscricaoGraduacao() {
                     </p>
                     <p className="sm:col-span-2">
                       <span className="text-slate-500">Telefone / WhatsApp:</span>{" "}
-                      <span className="text-slate-300 tabular-nums">(92) 2020-1260</span>
+                      <span className="text-slate-300 tabular-nums">(92) 3995-0326</span>
                     </p>
                   </div>
                 </div>

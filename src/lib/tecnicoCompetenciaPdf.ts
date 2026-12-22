@@ -95,7 +95,7 @@ export async function generateTecnicoCompetenciaPdf(courses: TechnicalCompetence
     doc.setFontSize(7.5);
     doc.setTextColor(220, 240, 235);
     doc.text("Instituição Emissora: Colégio Técnico Universal (SISTEC: 61295)", margin + 36, 23);
-    doc.text("Polo: Unicive Polo Manaus Flores | Tel: (92) 2020-1260", margin + 36, 27);
+    doc.text("Polo: Unicive Polo Manaus Flores | Tel: (92) 3995-0326", margin + 36, 27);
 
     cursorY = 48;
   };

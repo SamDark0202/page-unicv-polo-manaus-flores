@@ -20,7 +20,7 @@ import { ArrowRight, Barcode, CheckCircle2, Clock3, GraduationCap, ShieldAlert, 
 import { Helmet } from "react-helmet";
 import { Link, useParams } from "react-router-dom";
 
-const WHATSAPP_NUMBER = "559220201260";
+const WHATSAPP_NUMBER = "559239950326";
 
 const VALID_MODALITIES: CourseModality[] = ["bacharelado", "licenciatura", "tecnologo"];
 

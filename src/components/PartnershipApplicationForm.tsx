@@ -30,7 +30,7 @@ interface PartnershipApplicationFormProps {
   backLabel: string;
 }
 
-const WHATSAPP_URL = "https://wa.me/559220201260";
+const WHATSAPP_URL = "https://wa.me/559239950326";
 
 export default function PartnershipApplicationForm({
   partnershipType,

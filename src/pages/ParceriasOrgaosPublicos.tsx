@@ -81,7 +81,7 @@ export default function ParceriasOrgaosPublicos() {
           ctaButtons={[
               {
                   label: "Falar com o polo no WhatsApp",
-                  href: "https://wa.me/559220201260?text=Ol%C3%A1%2C%20quero%20conversar%20sobre%20uma%20parceria%20educacional%20para%20%C3%B3rg%C3%A3o%20p%C3%BAblico.",
+                  href: "https://wa.me/559239950326?text=Ol%C3%A1%2C%20quero%20conversar%20sobre%20uma%20parceria%20educacional%20para%20%C3%B3rg%C3%A3o%20p%C3%BAblico.",
                   variant: "whatsapp",
                   external: true,
                   trackSource: "partnership_orgao_whatsapp",

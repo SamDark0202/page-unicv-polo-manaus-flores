@@ -8,7 +8,7 @@ import { ArrowLeft, CircleCheckBig, MailCheck, MessageCircleMore, ShieldCheck, U
 import { Helmet } from "react-helmet";
 import { Link } from "react-router-dom";
 
-const WHATSAPP_URL = "https://wa.me/559220201260";
+const WHATSAPP_URL = "https://wa.me/559239950326";
 
 const nextSteps = [
   {

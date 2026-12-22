@@ -159,7 +159,7 @@ const LeadForm = ({
        }
     const partnerMessage = partnerOrigin?.slug ? ` Vim por um link de parceiro (${partnerOrigin.slug}).` : "";
     const message = `Olá! Vi o site da Unicive Polo Manaus Flores e gostaria de saber mais sobre como gartir uma bolsa de desconto. Meu nome é ${formData.name || "[Nome]"}.${partnerMessage}`;
-    const phone = "559220201260"; // WhatsApp number
+    const phone = "559239950326"; // WhatsApp number
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank", "noopener,noreferrer");
   };

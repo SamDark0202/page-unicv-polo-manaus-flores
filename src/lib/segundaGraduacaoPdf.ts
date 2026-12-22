@@ -24,7 +24,7 @@ const poloInfo = {
   name: "Unicive Polo Manaus Flores",
   address: "Av. Prof. Nilton Lins, 1984 - Flores, Manaus - AM",
   cep: "CEP: 69058-300",
-  phone: "(92) 2020-1260",
+  phone: "(92) 3995-0326",
   email: "polo.manaus.flores@unicv.edu.br",
 };
 

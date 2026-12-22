@@ -21,7 +21,7 @@ import {
   Zap,
 } from "lucide-react";
 
-const WHATSAPP_PHONE = "559220201260";
+const WHATSAPP_PHONE = "559239950326";
 
 type ConfirmationState = {
   protocolo?: string;

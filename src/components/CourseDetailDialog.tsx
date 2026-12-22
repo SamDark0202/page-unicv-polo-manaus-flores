@@ -12,7 +12,7 @@ const MODALITY_LABEL: Record<CourseModality, string> = {
   tecnologo: "Tecnologo",
 };
 
-const WHATSAPP_NUMBER = "559220201260";
+const WHATSAPP_NUMBER = "559239950326";
 
 function splitAbout(value: string) {
   const parts = value

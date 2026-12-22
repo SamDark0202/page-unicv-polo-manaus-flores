@@ -14,7 +14,7 @@ const WhatsAppFloat = () => {
     }
     const partnerMessage = partnerOrigin?.slug ? ` Vim por um link de parceiro (${partnerOrigin.slug}).` : "";
     const message = `Olá! Vim pelo site da Unicive e gostaria de saber mais sobre os cursos e como garatir uma bolsa de desconto!${partnerMessage}`;
-    const whatsappUrl = `https://wa.me/559220201260?text=${encodeURIComponent(message)}`;
+    const whatsappUrl = `https://wa.me/559239950326?text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, '_blank');
   };
 

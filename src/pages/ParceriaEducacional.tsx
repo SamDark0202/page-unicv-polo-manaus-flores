@@ -76,7 +76,7 @@ const ParceriaEducacional = () => {
       });
 
       if (response.ok) {
-        window.location.href = 'https://wa.me/559220201260?text=Ol%C3%A1%2C%20vim%20pela%20parceria%20educacional%20e%20gostaria%20de%20garantir%20minha%20bolsa%20de%20estudos.';
+        window.location.href = 'https://wa.me/559239950326?text=Ol%C3%A1%2C%20vim%20pela%20parceria%20educacional%20e%20gostaria%20de%20garantir%20minha%20bolsa%20de%20estudos.';
       } else {
         alert('Erro ao enviar o formulário.');
       }

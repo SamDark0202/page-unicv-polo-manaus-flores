@@ -39,7 +39,7 @@ const Footer = ({ showPromoBanner = true }: FooterProps) => {
   const handleWhatsApp = () => {
     import("@/lib/tracker").then(({ trackWhatsAppClick }) => trackWhatsAppClick("footer"));
     const message = "Olá! Gostaria de saber mais sobre os cursos da Unicive e as condições especiais.";
-    const phone = "559220201260";
+    const phone = "559239950326";
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank", "noopener,noreferrer");
   };
@@ -175,10 +175,10 @@ const Footer = ({ showPromoBanner = true }: FooterProps) => {
               <div className="flex items-center space-x-3">
                 <Phone className="h-5 w-5 text-primary" />
                 <a
-                  href="tel:+559220201260"
+                  href="tel:+559239950326"
                   className="text-sm text-secondary-foreground/80 hover:text-secondary-foreground"
                 >
-                  (92) 2020-1260
+                  (92) 3995-0326
                 </a>
               </div>
               <div className="flex items-center space-x-3">

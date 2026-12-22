@@ -34,7 +34,7 @@ interface GraduationCourse {
 
 const DEFAULT_API_URL = "/api/cursos?tipo=segunda-graduacao";
 const API_URL = import.meta.env.VITE_SEGUNDA_GRADUACAO_API_URL || DEFAULT_API_URL;
-const WHATSAPP_PHONE = "559220201260";
+const WHATSAPP_PHONE = "559239950326";
 const REQUEST_TIMEOUT_MS = 20000;
 const MAX_FETCH_RETRIES = 5;
 const RETRY_BASE_DELAY_MS = 1200;

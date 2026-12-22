@@ -33,7 +33,7 @@ import { Helmet } from "react-helmet";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 
-const WHATSAPP_URL = "https://wa.me/559220201260";
+const WHATSAPP_URL = "https://wa.me/559239950326";
 
 export default function IndicationApplicationForm() {
   const navigate = useNavigate();
